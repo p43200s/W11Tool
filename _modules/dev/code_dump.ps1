@@ -19,6 +19,7 @@ $targetFiles = Get-ChildItem -Path $RootDir -Recurse -File -Include *.bat,*.ps1,
 Where-Object {
     if ($_.Name -imatch '_code_dump\.txt$' -or $_.Name -eq "code_dump.txt") { return $false }
     if ($_.Name -imatch '^W11Tool_.*\.bat$') { return $false }
+    if ($_.Name -ieq 'W11Tool.ps1') { return $false }
     if ($_.Extension -ieq '.bat') {
         $firstLine = Get-Content -LiteralPath $_.FullName -TotalCount 1 -Encoding UTF8 -ErrorAction SilentlyContinue
         if ($firstLine -match '^\s*<#\s*:') { return $false }

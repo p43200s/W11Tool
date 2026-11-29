@@ -33,7 +33,15 @@
 1. 前往本專案的 [Releases](../../releases) 頁面，下載最新版的 `W11Tool_x.x.x.bat`。
 2. 雙擊執行該檔案（程式會自動請求系統管理員權限）。
 
-### 方式二：使用原始碼執行（推薦開發者）
+### 方式二：遠端指令一鍵執行（適合已開啟「智慧型應用程式控制」的電腦）
+若目標電腦開啟了 Windows 11「智慧型應用程式控制 (Smart App Control)」導致無法直接雙擊執行本機下載的 `.bat` 檔，可直接從記憶體載入執行：
+1. 在開始功能表搜尋「終端機」或「PowerShell」，點擊右鍵選擇 **「以系統管理員身分執行」**。
+2. 貼上並執行以下指令即可直接啟動：
+   ```powershell
+   irm "[https://github.com/p43200s/W11Tool/releases/latest/download/W11Tool.ps1](https://github.com/p43200s/W11Tool/releases/latest/download/W11Tool.ps1)" | iex
+  ```
+
+### 方式三：使用原始碼執行（推薦開發者）
 1. Clone 本儲存庫：
    ```bash
    git clone https://github.com/p43200s/W11Tool

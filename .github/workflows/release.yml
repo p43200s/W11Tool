@@ -1,0 +1,29 @@
+name: Build and Release W11Tool
+
+on:
+  push:
+    tags:
+      - 'v*' # 只要推送 v 開頭的標籤（如 v0.3.4 或 v0.3.3.1）就會自動觸發
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+    steps:
+      - name: 檢出程式碼
+        uses: actions/checkout@v4
+
+      - name: 執行打包腳本 (自動帶入設定檔版本號)
+        shell: pwsh
+        run: |
+          "" | .\ _modules\dev\build.ps1 -RootDir $PWD
+
+      - name: 建立 GitHub Release 並上傳產物
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            W11Tool_*.bat
+            W11Tool.ps1
+          generate_release_notes: true
