@@ -37,16 +37,16 @@
 若目標電腦開啟了 Windows 11「智慧型應用程式控制 (Smart App Control)」導致無法直接雙擊執行本機下載的 `.bat` 檔，可直接從記憶體載入執行：
 1. 在開始功能表搜尋「終端機」或「PowerShell」，點擊右鍵選擇 **「以系統管理員身分執行」**。
 2. 貼上並執行以下指令即可直接啟動：
-   ```powershell
-   irm "[https://github.com/p43200s/W11Tool/releases/latest/download/W11Tool.ps1](https://github.com/p43200s/W11Tool/releases/latest/download/W11Tool.ps1)" | iex
+  ```powershell
+  [Text.Encoding]::UTF8.GetString((iwr "https://github.com/p43200s/W11Tool/releases/latest/download/W11Tool.ps1" -UseBasicParsing).RawContentStream.ToArray()).TrimStart([char]0xFEFF) | iex
   ```
 
 ### 方式三：使用原始碼執行（推薦開發者）
 1. Clone 本儲存庫：
-   ```bash
-   git clone https://github.com/p43200s/W11Tool
-   cd W11Tool
-   ```
+  ```bash
+  git clone https://github.com/p43200s/W11Tool
+  cd W11Tool
+  ```
 2. 雙擊執行根目錄下的 `start.bat` 即可自動提權並開啟主選單。
 
 ## 📁 目錄結構說明
