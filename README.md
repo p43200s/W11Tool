@@ -53,10 +53,10 @@
 
 ```text
 W11Tool/
+├── _dev/
+│   ├── build.ps1             # 打包腳本：動態組裝所有模組為 Polyglot 單一 .bat 執行檔
+│   └── code_dump.ps1         # 開發輔助：匯出目錄樹與完整原始碼快照（自動排除打包產物）
 ├── _modules/
-│   ├── dev/
-│   │   ├── build.ps1         # 打包腳本：動態組裝所有模組為 Polyglot 單一 .bat 執行檔
-│   │   └── code_dump.ps1     # 開發輔助：匯出目錄樹與完整原始碼快照（自動排除打包產物）
 │   ├── config.psd1           # 中央設定檔（軟體清單、GitHub 專案、線上工具、KMS 清單）
 │   ├── github.ps1            # GitHub Releases 專案下載、解壓部署與版本追蹤模組
 │   ├── guides.ps1            # 工具說明與圖形化速查表模組（NVCleanstall WPF 中文對照視窗）
@@ -93,12 +93,6 @@ W11Tool/
 }
 ```
 > 💡 **提示**：若頻繁查詢 GitHub API 遇到速率限制 (Rate Limit)，可在系統環境變數中設定 `GITHUB_TOKEN` 以提高請求上限。
-
-## 👨‍💻 開發者隱藏指令
-
-在 **主選單** 畫面中（僅限原始碼開發模式），支援以下隱藏快捷鍵：
-- **`[B]`**：執行 `_modules/dev/build.ps1`，將目前所有模組與設定檔打包為獨立的 `W11Tool_<版本號>.bat`。
-- **`[O]`**：執行 `_modules/dev/code_dump.ps1`，匯出目錄樹與程式碼快照至 `code_dump.txt`。
 
 ## 📋 系統需求
 

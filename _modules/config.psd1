@@ -1,7 +1,7 @@
 ﻿@{
     # 專案標題與預設版本
     AppName    = "Windows 11 裝機工具箱"
-    DefaultVer = "0.3.3"
+    DefaultVer = "0.3.4"
 
     # 線上工具庫 (Type 支援: irm_iex / web)
     OnlineTools = @(
@@ -149,6 +149,27 @@
             Tag     = ""
             Pattern = "*win*x64*.zip"
             Desc    = "輕量開源的圖片檢視器（支援多種影像格式）"
+        }
+        @{
+            Name    = "ONLYOFFICE DesktopEditors"
+            Repo    = "ONLYOFFICE/DesktopEditors"
+            Tag     = ""
+            Pattern = "*win_x64*.zip"
+            Desc    = "ONLYOFFICE 開源桌面版文書編輯器 (免安裝版，支援 DOCX/XLSX/PPTX/PDF)"
+        }
+        @{
+            Name    = "MarkText"
+            Repo    = "marktext/marktext"
+            Tag     = ""
+            Pattern = "marktext-x64-win.zip"
+            Desc    = "簡潔流暢的開源即時預覽 Markdown 編輯器 (免安裝版)"
+        }
+        @{
+            Name    = "drawio-desktop"
+            Repo    = "jgraph/drawio-desktop"
+            Tag     = ""
+            Pattern = "draw.io-*-windows-no-installer.exe"
+            Desc    = "Draw.io 離線桌面版流程圖與架構圖繪製工具 (免安裝單一執行檔)"
         }
     )
 }

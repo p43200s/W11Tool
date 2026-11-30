@@ -1,5 +1,16 @@
 # 更新日誌
 
+## [0.3.4] - 2026-11-30
+
+### 新增
+
+- **擴充 GitHub 免安裝文書與繪圖工具追蹤清單 (`_modules/config.psd1`)**：於 `GitHubList` 新增 `ONLYOFFICE DesktopEditors`、`MarkText` 與 `drawio-desktop` 免安裝版本下載與部署規則。
+
+### 調整
+
+- **開發者打包與快照腳本目錄重構 (`_dev/build.ps1` / `_dev/code_dump.ps1`)**：將原 `_modules/dev` 目錄移至專案根目錄並更名為 `_dev`，同時為腳本 `$RootDir` 參數加入自動推斷上一層目錄的預設值，支援直接透過終端機指令呼叫執行。
+- **精簡主選單快捷鍵與更新說明文件 (`_modules/menu.ps1` / `README.md`)**：移除主選單畫面中針對開發者腳本的 `[B]`（打包）與 `[O]`（匯出原始碼）隱藏指令觸發邏輯，並同步更新 `README.md` 目錄結構與執行說明。
+
 ## [0.3.3.1] - 2026-11-29
 
 ### 新增

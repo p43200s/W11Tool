@@ -60,28 +60,6 @@ while ($true) {
         continue
     }
 
-    if ($choice -ieq "B") {
-        $buildScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot "dev\build.ps1" } else { "" }
-        if ($buildScript -and (Test-Path $buildScript)) {
-            & $buildScript -RootDir $RootDir
-        } else {
-            Write-Status -Level "WARN" -Message "目前已是單一封裝執行檔。"
-        }
-        Wait-UserPause -Message "<< 按 Enter 繼續 >>"
-        continue
-    }
-
-    if ($choice -ieq "O") {
-        $dumpScript = if ($PSScriptRoot) { Join-Path $PSScriptRoot "dev\code_dump.ps1" } else { "" }
-        if ($dumpScript -and (Test-Path $dumpScript)) {
-            & $dumpScript -RootDir $RootDir
-        } else {
-            Write-Status -Level "WARN" -Message "單一封裝模式下不支援匯出原始碼。"
-        }
-        Wait-UserPause -Message "<< 按 Enter 繼續 >>"
-        continue
-    }
-
     try {
         switch ($choice) {
             "1"  { Show-OnlineToolsMenu -RootDir $RootDir }

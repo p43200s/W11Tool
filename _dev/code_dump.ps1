@@ -1,4 +1,4 @@
-﻿param([string]$RootDir)
+﻿param([string]$RootDir = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = "Stop"
 
 $configPath = Join-Path $RootDir "_modules\config.psd1"
