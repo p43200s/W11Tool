@@ -1,4 +1,8 @@
-﻿function Get-GitHubStateFile {
+﻿# ==============================================================================
+# app_github.ps1 - GitHub Releases 免安裝專案下載、部署與版本追蹤模組 (v0.4.0)
+# ==============================================================================
+
+function Get-GitHubStateFile {
     param([string]$DownloadDir)
     $statePath = Join-Path $DownloadDir "installed.json"
     if (Test-Path $statePath) {
@@ -38,49 +42,6 @@ function Save-GitHubStateFile {
     [System.IO.File]::WriteAllText($statePath, $json, (New-Object System.Text.UTF8Encoding $false))
 }
 
-function Get-GitHubReleaseInfo {
-    param(
-        [string]$Repo,
-        [string]$Tag = ""
-    )
-    $headers = @{
-        "User-Agent" = "W11Tool-PowerShell"
-        "Accept"     = "application/vnd.github+json"
-    }
-    if ($env:GITHUB_TOKEN) {
-        $headers["Authorization"] = "Bearer $($env:GITHUB_TOKEN)"
-    }
-
-    $apiUrl = if ([string]::IsNullOrWhiteSpace($Tag)) {
-        "https://api.github.com/repos/$Repo/releases/latest"
-    } else {
-        "https://api.github.com/repos/$Repo/releases/tags/$Tag"
-    }
-
-    try {
-        return Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 15 -ErrorAction Stop
-    } catch {
-        $statusCode = $null
-        if ($_.Exception.PSObject.Properties.Match('Response').Count -gt 0 -and $_.Exception.Response) {
-            try {
-                $statusCode = [int]$_.Exception.Response.StatusCode
-            } catch {
-                try {
-                    $statusCode = [int]$_.Exception.Response.StatusCode.value__
-                } catch {}
-            }
-        }
-
-        if ($statusCode -eq 403) {
-            throw "GitHub API 請求次數已達上限 (Rate Limit)，請稍後再試。"
-        } elseif ($statusCode -eq 404) {
-            throw "找不到專案 ($Repo) 或指定的版本標籤 ($Tag)。"
-        } else {
-            throw "無法取得 GitHub Release 資訊：$($_.Exception.Message)"
-        }
-    }
-}
-
 function Invoke-GitHubAssetInstall {
     param(
         [hashtable]$Item,
@@ -102,34 +63,17 @@ function Invoke-GitHubAssetInstall {
         return
     }
 
-    $pattern = if ($Item.Pattern) { $Item.Pattern } else { "*" }
-    $matched = @($assets | Where-Object { $_.name -like $pattern })
-
-    $targetAsset = $null
-    if ($matched.Count -eq 1) {
-        $targetAsset = $matched[0]
-    } else {
-        $candidateList = if ($matched.Count -gt 1) { $matched } else { $assets }
-        Write-Status -Level "INFO" -Message "版本 $latestTag 找到多個檔案，請選擇要下載的項目："
-        for ($i = 0; $i -lt $candidateList.Count; $i++) {
-            $sizeMB = [Math]::Round($candidateList[$i].size / 1MB, 2)
-            Write-Host ("  [{0}] {1} ({2} MB)" -f ($i + 1), $candidateList[$i].name, $sizeMB)
-        }
-        Write-Host "  [0] 跳過此專案"
-        $pick = (Read-Host "請輸入編號").Trim()
-        if ($pick -match '^\d+$' -and [int]$pick -ge 1 -and [int]$pick -le $candidateList.Count) {
-            $targetAsset = $candidateList[[int]$pick - 1]
-        } else {
-            Write-Host "[跳過] 已取消 $($Item.Name)。" -ForegroundColor DarkGray
-            return
-        }
+    $targetAsset = Select-GitHubReleaseAsset -Release $release -Pattern $Item.Pattern -AllowInteractive
+    if ($null -eq $targetAsset) {
+        Write-Host "[跳過] 已取消 $($Item.Name)。" -ForegroundColor DarkGray
+        return
     }
 
     if (-not (Test-Path $DownloadDir)) {
         New-Item -Path $DownloadDir -ItemType Directory -Force | Out-Null
     }
 
-    $outFile = Join-Path $DownloadDir $targetAsset.name
+    $outFile      = Join-Path $DownloadDir $targetAsset.name
     $needDownload = $true
 
     if ((Test-Path $outFile) -and $curRecord.Tag -eq $latestTag -and $curRecord.FileName -eq $targetAsset.name) {
@@ -145,15 +89,19 @@ function Invoke-GitHubAssetInstall {
             $oldZip = Join-Path $DownloadDir $curRecord.FileName
             if (Test-Path $oldZip) {
                 Remove-Item $oldZip -Force -ErrorAction SilentlyContinue
-                Write-Host "[清理] 已移除舊版壓縮檔: $($curRecord.FileName)" -ForegroundColor DarkGray
+                Write-Host "[清理] 已移除舊版下載檔: $($curRecord.FileName)" -ForegroundColor DarkGray
+            }
+            $oldPart = "$oldZip.part"
+            if (Test-Path $oldPart) {
+                Remove-Item $oldPart -Force -ErrorAction SilentlyContinue
             }
         }
 
         $sizeMB = [Math]::Round($targetAsset.size / 1MB, 2)
-        Write-Status -Level "STEP" -Message "版本: $latestTag | 檔案: $($targetAsset.name) ($sizeMB MB)"
-        & curl.exe -L -# "$($targetAsset.browser_download_url)" -o "$outFile"
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path $outFile)) {
-            Write-Status -Level "ERR" -Message "$($targetAsset.name) 下載失敗。"
+        Write-Status -Level "INFO" -Message "版本: $latestTag | 檔案: $($targetAsset.name) ($sizeMB MB)"
+
+        $dlOk = Invoke-ResumableDownload -Url $targetAsset.browser_download_url -DestinationPath $outFile -DisplayName $targetAsset.name
+        if (-not $dlOk -or -not (Test-Path $outFile)) {
             return
         }
         Write-Status -Level "OK" -Message "檔案已儲存至: $outFile"
@@ -254,6 +202,10 @@ function Remove-GitHubManagedProject {
             Remove-Item -Path $zipPath -Force -ErrorAction SilentlyContinue
             Write-Status -Level "WARN" -Message "已移除下載檔: $zipPath"
         }
+        $partPath = "$zipPath.part"
+        if (Test-Path $partPath) {
+            Remove-Item -Path $partPath -Force -ErrorAction SilentlyContinue
+        }
     }
 
     if ($State.ContainsKey($Item.Repo)) {
@@ -268,10 +220,10 @@ function Show-GitHubDownloadMenu {
     if (-not (Test-InternetConnection)) { return }
 
     $cfg  = Get-WinToolConfig -RootDir $RootDir
-    $list = $cfg.GitHubList
+    $list = @($cfg.GitHubList)
 
-    if (-not $list -or $list.Count -eq 0) {
-        Write-Status -Level "WARN" -Message "config.psd1 中尚未設定任何 GitHubList 項目。"
+    if ($list.Count -eq 0) {
+        Write-Status -Level "WARN" -Message "core_config.psd1 中尚未設定任何 GitHubList 項目。"
         Wait-UserPause -Message "<< 按 Enter 繼續 >>"
         return
     }
@@ -296,83 +248,16 @@ function Show-GitHubDownloadMenu {
 
     $div = Get-LineDivider
 
-    Invoke-PagedMenu -Subtitle "GitHub 管理中心" -Items $list -PageSize 6 `
-        -RenderHeaderExtra {
-            $hdrCol1 = Format-PadRight " 編號 / 專案名稱" 38
-            $hdrCol2 = Format-PadRight "已下載版本" 16
-            $hdrCol3 = "最新版本 / 狀態"
-            Write-Host "$hdrCol1$hdrCol2$hdrCol3" -ForegroundColor DarkGray
-            Write-Host $div -ForegroundColor DarkCyan
-        } `
-        -RenderItem {
-            param($item, $idx)
-            $state    = Get-GitHubStateFile -DownloadDir $downloadDir
-            $repoName = ($item.Repo -split '/')[-1]
-            $folderOk = Test-Path (Join-Path $toolsDir $repoName)
-            $rec      = $state[$item.Repo]
-
-            $localVer = if ($rec -and $rec.Tag) {
-                if ($folderOk) { $rec.Tag } else { "$($rec.Tag)(缺目錄)" }
-            } elseif ($folderOk) {
-                "已存在(未知版)"
-            } else {
-                "-"
-            }
-
-            $remoteVer = if ($latestCache.ContainsKey($item.Repo)) {
-                $latestCache[$item.Repo]
-            } elseif ($item.Tag) {
-                "指定: $($item.Tag)"
-            } else {
-                "未檢查"
-            }
-
-            $col1 = Format-PadRight (" [{0,2}] {1}" -f ($idx + 1), $item.Name) 38
-            $col2 = Format-PadRight $localVer 16
-
-            Write-Host -NoNewline $col1
-            Write-Host -NoNewline $col2 -ForegroundColor $(if ($localVer -eq "-") { "DarkGray" } else { "Cyan" })
-
-            if ($latestCache.ContainsKey($item.Repo)) {
-                $rTag = $latestCache[$item.Repo]
-                if ($rec -and $rec.Tag -eq $rTag -and $folderOk) {
-                    Write-Host "$rTag (已是最新)" -ForegroundColor Green
-                } elseif ($rec -and $rec.Tag -and $rec.Tag -ne $rTag) {
-                    Write-Host "$rTag [有更新!]" -ForegroundColor Yellow
-                } else {
-                    Write-Host $rTag -ForegroundColor White
-                }
-            } else {
-                Write-Host $remoteVer -ForegroundColor DarkGray
-            }
-
-            if ($item.Desc) {
-                Write-Host ("      └─ {0}" -f $item.Desc) -ForegroundColor DarkGray
-            }
-        } `
-        -RenderFooterCommands {
-            Write-Host $div -ForegroundColor DarkCyan
-            $ghLeft1  = Format-PadRight " [數字] 下載 / 更新 (如: 1,2)" 42
-            $ghRight1 = "[C] 檢查所有專案最新版本"
-            Write-Host "$ghLeft1$ghRight1"
-
-            $ghLeft2  = Format-PadRight " [D 數字] 刪除專案 (如: D 1)" 42
-            $ghRight2 = "[O] 開啟資料夾 ($toolsDir)"
-            Write-Host "$ghLeft2$ghRight2"
-        } `
-        -OnCommand {
-            param($raw)
-            $state = Get-GitHubStateFile -DownloadDir $downloadDir
-
-            if ($raw -ieq "O") {
-                if (-not (Test-Path $toolsDir)) { New-Item -Path $toolsDir -ItemType Directory -Force | Out-Null }
-                Start-Process explorer.exe $toolsDir
-                return
-            }
-
-            if ($raw -ieq "C") {
+    $actionButtons = @(
+        @{
+            Id     = "CHECK_ALL"
+            Key    = "C"
+            Label  = "檢查所有專案最新版本"
+            Action = {
+                param($picked)
                 Write-Host ""
                 Write-Status -Level "INFO" -Message "正在向 GitHub API 查詢最新版本..."
+                $state = Get-GitHubStateFile -DownloadDir $downloadDir
                 foreach ($item in $list) {
                     try {
                         $rel = Get-GitHubReleaseInfo -Repo $item.Repo -Tag $item.Tag
@@ -385,31 +270,152 @@ function Show-GitHubDownloadMenu {
                     }
                 }
                 Save-GitHubStateFile -DownloadDir $downloadDir -State $state
-                return
+                Write-Status -Level "OK" -Message "已完成所有專案版本檢查。"
+                Start-Sleep -Milliseconds 600
+                return "REFRESH"
             }
-
-            if ($raw -match '^[Dd]\s*(.+)$') {
-                $delTargets = Resolve-MultiSelection -InputStr $Matches[1] -MaxCount $list.Count
-                foreach ($idx in $delTargets) {
+        },
+        @{
+            Id     = "DELETE_PICKED"
+            Key    = "D"
+            Label  = "移除已勾選的專案（或游標所在專案）"
+            Action = {
+                param($picked)
+                if ($null -eq $picked -or $picked.Count -eq 0) {
+                    Write-Host ""
+                    Write-Status -Level "WARN" -Message "請先使用 Space 勾選要移除的專案，或在清單列上直接按 D 鍵。"
+                    Start-Sleep -Milliseconds 1100
+                    return "REFRESH"
+                }
+                Clear-Host
+                Show-Header -Subtitle "移除 GitHub 專案" -RootDir $RootDir
+                $state = Get-GitHubStateFile -DownloadDir $downloadDir
+                foreach ($idx in $picked) {
                     Remove-GitHubManagedProject -Item $list[$idx - 1] -ToolsDir $toolsDir -DownloadDir $downloadDir -State $state
                 }
-                Wait-UserPause -Message "<< 按 Enter 繼續 >>"
-                return
+                Wait-UserPause -Message "<< 作業完成，按 Enter 繼續 >>"
+                return "CLEAR_SELECTION"
+            }
+        },
+        @{
+            Id     = "OPEN_DIR"
+            Key    = "O"
+            Label  = "開啟資料夾 ($toolsDir)"
+            Action = {
+                param($picked)
+                if (-not (Test-Path $toolsDir)) {
+                    New-Item -Path $toolsDir -ItemType Directory -Force | Out-Null
+                }
+                Start-Process explorer.exe $toolsDir
+                return "REFRESH"
+            }
+        },
+        @{
+            Id     = "BACK"
+            Key    = "0"
+            Label  = "返回主選單"
+            Action = {
+                param($picked)
+                return "RETURN"
+            }
+        }
+    )
+
+    # 若未勾選項目且游標停留在清單列上，直接按 D 可移除游標所在的單一專案
+    $customKeyHandler = {
+        param($keyInfo, $currGlobalIdx, $pickedArr)
+        if ($keyInfo.Key -eq [System.ConsoleKey]::D -and ($null -eq $pickedArr -or $pickedArr.Count -eq 0) -and $currGlobalIdx -ge 0 -and $currGlobalIdx -lt $list.Count) {
+            Clear-Host
+            Show-Header -Subtitle "移除 GitHub 專案" -RootDir $RootDir
+            $state = Get-GitHubStateFile -DownloadDir $downloadDir
+            Remove-GitHubManagedProject -Item $list[$currGlobalIdx] -ToolsDir $toolsDir -DownloadDir $downloadDir -State $state
+            Wait-UserPause -Message "<< 作業完成，按 Enter 繼續 >>"
+            return "REFRESH"
+        }
+        return $null
+    }
+
+    Invoke-MultiSelectMenu `
+        -Subtitle "GitHub 專案管理中心" `
+        -Items $list `
+        -LayoutMode "SingleColumnDetail" `
+        -PageSize 6 `
+        -RootDir $RootDir `
+        -RenderHeaderExtra {
+            $hdrPrefix = "             " # 對齊 "▶ [ ○ ] [ 1] " (13 格)
+            $hdrCol1   = Format-PadRight "專案名稱" 32
+            $hdrCol2   = Format-PadRight "已下載版本" 18
+            $hdrCol3   = "最新版本 / 狀態"
+            Write-Host "$hdrPrefix$hdrCol1$hdrCol2$hdrCol3" -ForegroundColor DarkGray
+            Write-Host $div -ForegroundColor DarkCyan
+        } `
+        -FormatItem {
+            param($item, $globalIdx)
+            $state    = Get-GitHubStateFile -DownloadDir $downloadDir
+            $repoName = ($item.Repo -split '/')[-1]
+            $folderOk = Test-Path (Join-Path $toolsDir $repoName)
+            $rec      = $state[$item.Repo]
+
+            $localVer = if ($rec -and $rec.Tag) {
+                if ($folderOk) { $rec.Tag } else { "$($rec.Tag)(缺目錄)" }
+            } elseif ($folderOk) {
+                "已存在(未知版)"
+            } else {
+                "-"
+            }
+            $localColor = if ($localVer -eq "-") { "DarkGray" } else { "Cyan" }
+
+            $remoteVer   = "未檢查"
+            $remoteColor = "DarkGray"
+            if ($latestCache.ContainsKey($item.Repo)) {
+                $rTag = $latestCache[$item.Repo]
+                if ($rec -and $rec.Tag -eq $rTag -and $folderOk) {
+                    $remoteVer   = "$rTag (已是最新)"
+                    $remoteColor = "Green"
+                } elseif ($rec -and $rec.Tag -and $rec.Tag -ne $rTag -and $rTag -ne "查詢失敗") {
+                    $remoteVer   = "$rTag [有更新!]"
+                    $remoteColor = "Yellow"
+                } elseif ($rTag -eq "查詢失敗") {
+                    $remoteVer   = $rTag
+                    $remoteColor = "Red"
+                } else {
+                    $remoteVer   = $rTag
+                    $remoteColor = "White"
+                }
+            } elseif ($item.Tag) {
+                $remoteVer = "指定: $($item.Tag)"
             }
 
-            $indices = Resolve-MultiSelection -InputStr $raw -MaxCount $list.Count
-            if ($indices.Count -eq 0) { return }
+            return @{
+                Name      = $item.Name
+                Col2      = $localVer
+                Col2Color = $localColor
+                Col3      = $remoteVer
+                Col3Color = $remoteColor
+                Desc      = $item.Desc
+            }
+        } `
+        -ExecutePrefix "下載 / 更新已勾選的專案：" `
+        -OnExecuteSelected {
+            param($pickedIndices)
+            Clear-Host
+            Show-Header -Subtitle "GitHub 專案下載與部署" -RootDir $RootDir
+            $state = Get-GitHubStateFile -DownloadDir $downloadDir
 
-            foreach ($idx in $indices) {
+            foreach ($idx in $pickedIndices) {
                 try {
-                    Invoke-GitHubAssetInstall -Item $list[$idx - 1] -ToolsDir $toolsDir -DownloadDir $downloadDir -State $state
-                    if ($state[$list[$idx - 1].Repo]) {
-                        $latestCache[$list[$idx - 1].Repo] = $state[$list[$idx - 1].Repo].Tag
+                    $targetItem = $list[$idx - 1]
+                    Invoke-GitHubAssetInstall -Item $targetItem -ToolsDir $toolsDir -DownloadDir $downloadDir -State $state
+                    if ($state[$targetItem.Repo]) {
+                        $latestCache[$targetItem.Repo] = $state[$targetItem.Repo].Tag
                     }
                 } catch {
                     Write-Status -Level "ERR" -Message $_.Exception.Message
                 }
             }
             Wait-UserPause -Message "<< 作業完成，按 Enter 繼續 >>"
-        }
+            return "REFRESH"
+        } `
+        -ActionButtons $actionButtons `
+        -CustomKeyHandler $customKeyHandler
 }

@@ -1,4 +1,8 @@
-﻿function Get-OfficeXmlContent {
+﻿# ==============================================================================
+# app_office.ps1 - Office 自動化部署、元件精簡與 KMS 啟動模組 (v0.4.0)
+# ==============================================================================
+
+function Get-OfficeXmlContent {
     param([string]$Type)
     $commonSettings = @"
   <Updates Enabled="TRUE" />
@@ -88,7 +92,11 @@ function Invoke-OfficeDeploy {
         if (-not $link) { throw "無法解析 ODT 下載網址。" }
 
         $tmpInstaller = Join-Path $env:TEMP "odt_installer.exe"
-        & curl.exe -L -s "$link" -o "$tmpInstaller"
+        $dlOk = Invoke-ResumableDownload -Url $link -DestinationPath $tmpInstaller -DisplayName "Office Deployment Tool (ODT)"
+        if (-not $dlOk -or -not (Test-Path $tmpInstaller)) {
+            throw "下載 Office Deployment Tool 失敗。"
+        }
+
         Start-Process -FilePath $tmpInstaller -ArgumentList "/extract:`"$RootDir`" /quiet" -Wait
         Remove-Item $tmpInstaller -Force -ErrorAction SilentlyContinue
         Remove-Item (Join-Path $RootDir "configuration*.xml") -Force -ErrorAction SilentlyContinue
@@ -144,12 +152,12 @@ function Show-OfficeMenu {
     if (-not (Test-InternetConnection)) { return }
 
     $items = @(
-        @{ Key = "1"; Label = "安裝 Office 2024 Standard";                        Action = { Invoke-OfficeDeploy -RootDir $RootDir -Type "2024_STD" } }
-        @{ Key = "2"; Label = "啟動 Office 2024 Standard (自動 KMS)";             Action = { Invoke-OfficeKmsActivate -RootDir $RootDir } }
-        @{ Key = "3"; Label = "安裝 Office 365 Home";                             Action = { Invoke-OfficeDeploy -RootDir $RootDir -Type "365_HOME" } }
-        @{ Key = "4"; Label = "安裝 Office 365 Business";                         Action = { Invoke-OfficeDeploy -RootDir $RootDir -Type "365_BUS" } }
-        @{ Key = "5"; Label = "精簡已安裝的 Office 元件 (移除 OneDrive/Teams 等)";  Action = { Invoke-OfficeDeploy -RootDir $RootDir -Type "REMOVE_APPS" -SkipDownload $true } }
-        @{ Key = "6"; Label = "開啟微軟官方 XML 自訂工具網頁";                      Action = { Start-Process "https://config.office.com/deploymentsettings" }; NoPause = $true }
+        @{ Key = "1"; Label = "安裝 Office 2024 Standard";                       Desc = "大量授權版 (僅保留 Word/Excel/PPT)";   Action = { Invoke-OfficeDeploy -RootDir $RootDir -Type "2024_STD" } }
+        @{ Key = "2"; Label = "啟動 Office 2024 Standard (自動 KMS)";            Desc = "自動輪詢可用 KMS 伺服器完成啟動";       Action = { Invoke-OfficeKmsActivate -RootDir $RootDir } }
+        @{ Key = "3"; Label = "安裝 Office 365 Home";                            Desc = "家用訂閱版 (排除 Teams/OneDrive 等)";   Action = { Invoke-OfficeDeploy -RootDir $RootDir -Type "365_HOME" } }
+        @{ Key = "4"; Label = "安裝 Office 365 Business";                        Desc = "商務應用版 (不含 Teams 精簡部署)";      Action = { Invoke-OfficeDeploy -RootDir $RootDir -Type "365_BUS" } }
+        @{ Key = "5"; Label = "精簡已安裝的 Office 元件";                        Desc = "移除 OneDrive / Teams / Outlook 等";    Action = { Invoke-OfficeDeploy -RootDir $RootDir -Type "REMOVE_APPS" -SkipDownload $true } }
+        @{ Key = "6"; Label = "開啟微軟官方 XML 自訂工具網頁";                     Desc = "前往 config.office.com 自訂部署設定";  Action = { Start-Process "https://config.office.com/deploymentsettings" }; NoPause = $true }
     )
-    Invoke-MenuLoop -Subtitle "Office 部署與啟動" -MenuItems $items
+    Invoke-CursorMenu -Subtitle "Office 部署與啟動" -MenuItems $items -RootDir $RootDir
 }

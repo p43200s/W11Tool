@@ -6,4 +6,4 @@ net session >nul 2>&1 || (
 )
 set "WIN_TOOL_ROOT=%~dp0"
 if "%WIN_TOOL_ROOT:~-1%"=="\" set "WIN_TOOL_ROOT=%WIN_TOOL_ROOT:~0,-1%"
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%WIN_TOOL_ROOT%\_modules\menu.ps1"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "try { & '%WIN_TOOL_ROOT%\_src\core_menu.ps1' } catch { Write-Host \"`n[FATAL ERROR] $($_.Exception.Message)\" -ForegroundColor Red; Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray; Read-Host '按 Enter 結束' }"

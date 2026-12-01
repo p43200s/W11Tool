@@ -1,4 +1,8 @@
-﻿function Invoke-SelfUpdateCheck {
+﻿# ==============================================================================
+# core_updater.ps1 - W11Tool 自動版本更新檢查與下載模組 (v0.4.0)
+# ==============================================================================
+
+function Invoke-SelfUpdateCheck {
     param(
         [string]$RootDir = $env:WIN_TOOL_ROOT,
         [switch]$SilentIfLatest
@@ -12,19 +16,13 @@
     }
 
     $currentVer = ((Get-AppVersion -RootDir $RootDir) -replace '^[vV]\s*', '').Trim()
-    $repo = "p43200s/W11Tool"
-    $apiUrl = "https://api.github.com/repos/$repo/releases/latest"
-
-    $headers = @{
-        "User-Agent" = "W11Tool-Updater"
-        "Accept"     = "application/vnd.github+json"
-    }
+    $repo       = "p43200s/W11Tool"
 
     try {
-        $release = Invoke-RestMethod -Uri $apiUrl -Headers $headers -TimeoutSec 12 -ErrorAction Stop
+        $release = Get-GitHubReleaseInfo -Repo $repo -TimeoutSec 12 -UserAgent "W11Tool-Updater"
     } catch {
         if (-not $SilentIfLatest) {
-            Write-Status -Level "WARN" -Message "無法檢查 GitHub 更新：$($_.Exception.Message)"
+            Write-Status -Level "WARN" -Message $_.Exception.Message
             Wait-UserPause -Message "<< 按 Enter 進入主選單 >>"
         }
         return
@@ -84,12 +82,11 @@
     }
 
     $targetDir = if ($isPackedBat) { Split-Path -Parent $env:WIN_TOOL_FILE } else { $RootDir }
-    $outPath = Join-Path $targetDir $asset.name
+    $outPath   = Join-Path $targetDir $asset.name
 
-    Write-Status -Level "STEP" -Message "正在下載 $($asset.name)..."
-    & curl.exe -L -# "$($asset.browser_download_url)" -o "$outPath"
+    $dlOk = Invoke-ResumableDownload -Url $asset.browser_download_url -DestinationPath $outPath -DisplayName $asset.name
 
-    if ($LASTEXITCODE -eq 0 -and (Test-Path $outPath)) {
+    if ($dlOk -and (Test-Path $outPath)) {
         Write-Host ""
         Write-Status -Level "OK" -Message "新版已下載至：$outPath"
         Write-Host "       下載資料夾：$targetDir" -ForegroundColor Cyan

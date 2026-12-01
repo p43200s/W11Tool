@@ -1,4 +1,8 @@
-﻿$script:DefenderStateCache = $null
+﻿# ==============================================================================
+# app_tweaks.ps1 - 系統調校、註冊表、電源計畫與 Defender 控制模組 (v0.4.0)
+# ==============================================================================
+
+$script:DefenderStateCache = $null
 
 function Set-ContextMenuStyle {
     param([bool]$Classic)
@@ -152,10 +156,10 @@ function Switch-DefenderRealtimeProtection {
 
 function Show-TweaksMenu {
     $items = @(
-        @{ Key = "1"; Label = "滑鼠右鍵 › 傳統風格 (支援 Win11 26H2)"; Action = { Set-ContextMenuStyle -Classic $true } }
-        @{ Key = "2"; Label = "滑鼠右鍵 › Win11 新版風格";            Action = { Set-ContextMenuStyle -Classic $false } }
-        @{ Key = "3"; Label = "電源計畫 › 開啟「終極效能」";           Action = { Enable-UltimatePerformance } }
-        @{ Key = "4"; Label = "遊戲元件 › 移除 Xbox Game Bar 並修復連結"; Action = { Remove-XboxGameBar } }
+        @{ Key = "1"; Label = "滑鼠右鍵 › 傳統風格 (支援 Win11 26H2)"; Desc = "展開完整單層右鍵選單並重啟檔案總管"; Action = { Set-ContextMenuStyle -Classic $true } }
+        @{ Key = "2"; Label = "滑鼠右鍵 › Win11 新版風格";           Desc = "還原預設現代化精簡右鍵選單";         Action = { Set-ContextMenuStyle -Classic $false } }
+        @{ Key = "3"; Label = "電源計畫 › 開啟「終極效能」";          Desc = "解除節能降頻限制以發揮完整硬體效能";   Action = { Enable-UltimatePerformance } }
+        @{ Key = "4"; Label = "遊戲元件 › 移除 Xbox Game Bar 並修復連結"; Desc = "徹底移除覆蓋層並修復 ms-gamebar 彈窗"; Action = { Remove-XboxGameBar } }
     )
-    Invoke-MenuLoop -Subtitle "系統調校與註冊表" -MenuItems $items
+    Invoke-CursorMenu -Subtitle "系統調校與註冊表" -MenuItems $items
 }

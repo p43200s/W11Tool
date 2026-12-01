@@ -1,20 +1,24 @@
 # W11Tool — Windows 11 裝機工具箱
 
-專為 Windows 11 設計的模組化裝機與系統維護工具箱。採用「設定檔驅動 (`config.psd1`) + 模組化 PowerShell」架構，整合了常用軟體批次安裝、系統登錄檔調校、Office 客製化部署、GitHub 免安裝專案管理以及系統硬體即時監控，並支援打包為單一 `.bat` 執行檔隨身攜帶。
+專為 Windows 11 設計的模組化裝機與系統維護工具箱。採用「設定檔驅動 (`core_config.psd1`) + 模組化 PowerShell」架構，整合了常用軟體批次安裝、系統登錄檔調校、Office 客製化部署、GitHub 免安裝專案管理以及系統硬體即時監控，並支援打包為單一 `.bat` 或 `.ps1` 執行檔隨身攜帶。
 
 > ⚠️ **免責聲明**：本工具箱包含系統登錄檔修改、Defender 即時保護切換、第三方線上調校腳本呼叫與 KMS 啟動等功能，請在了解各項功能用途的前提下使用，建議於全新系統部署或測試環境中操作。
 
 ## ✨ 核心功能亮點
 
+- **🖥️ 無閃爍游標互動 TUI 與輸入法防干擾引擎**
+  - 全介面採用局部重繪技術，支援四向方向鍵 (`↑↓←→`) 移動游標、`Enter` / `Space` 確認與勾選、`Esc` 返回，並於畫面底部即時顯示當前項目的詳細中文說明（單選選單支援按 `H` 一鍵展開所有項目說明）。
+  - 進入選單時自動將終端機切換為英文輸入模式（離開時自動還原），避免中文輸入法攔截空白鍵勾選操作。
 - **📊 即時硬體與安全狀態儀表板**
   - 啟動時自動偵測並顯示 CPU、主機板廠牌型號、記憶體容量、Windows 11 版本建置編號、網路連線狀態，以及 Windows 安全性「即時保護」開關狀態（支援按 `R` 快速切換）。
 - **📦 WinGet 常用與內建軟體批次安裝**
   - 自動掃描本機已安裝狀態，在雙欄選單中標註 `[已裝]` 並自動跳過重複安裝。
-  - 支援彈性多選（逗號或空白分隔，如 `1,3,5-8` 或 `1 3 5`）連續自動安裝。
+  - 支援方向鍵瀏覽、空白鍵 (`Space`) 跨頁多選勾選 (`[○]`)、按 `Tab` 一鍵跳轉至底部執行批次安裝，並內建雜湊驗證異常 (`Hash Mismatch`) 自動重試機制。
   - 內建 **`[N]` NVCleanstall 選項中文對照表**，可彈出獨立圖形化視窗並排對照驅動元件與進階微調說明。
   - 內建 WinGet 環境異常自動修復（重新註冊 App Installer 與重置來源）。
-- **🐙 GitHub Releases 免安裝專案管理中心**
-  - 直接透過 GitHub API 追蹤並下載指定的免安裝工具（支援 `.zip` 自動解壓與單一 `.exe` 部署）。
+- **🐙 GitHub Releases 免安裝專案管理中心（支援斷線續傳）**
+  - 直接透過 GitHub API 追蹤並下載指定的免安裝工具，支援 `.zip` 自動解壓與 `.exe` / `.bat` / `.cmd` / `.ps1` 單一執行檔部署。
+  - 內建 **HTTP Range 斷線續傳引擎**（`.part` 暫存檔）與即時進度條、傳輸速度顯示，網路中斷後重新執行可接續下載。
   - 自動部署至 `C:\Tools\<專案名稱>` 並記錄本地版本狀態 (`installed.json`)，支援 30 分鐘 API 快取防限流、版本比對更新與一鍵完整移除。
 - **🛠️ 系統調校與註冊表管理**
   - 滑鼠右鍵快顯功能表「傳統單層（支援 Win11 26H2）」或「新版雙層」一鍵切換。
@@ -23,9 +27,8 @@
 - **📄 Office 自動化部署與元件精簡**
   - 自動從微軟官網取得最新版 Office Deployment Tool (ODT)，一鍵部署 Office 2024 Standard、Office 365 Home / Business。
   - 支援針對已安裝的 Office 進行元件精簡（移除 OneDrive、Teams、Outlook 等非必要元件）與自動 KMS 連線啟動。
-- **🌐 線上工具庫整合與分頁瀏覽**
-  - 集中管理並即時拉取執行知名的開源 Windows 維護腳本。
-  - 長清單選單支援自動分頁與鍵盤方向鍵（`←` / `→`）、`PageUp` / `PageDown` 翻頁，並保留已輸入的多選編號實現跨頁批次操作。
+- **🌐 線上工具庫整合**
+  - 集中管理並即時拉取執行知名的開源 Windows 維護腳本（如 MAS、Win11Debloat、Chris Titus Tech's Windows Utility）。
 
 ## 🚀 快速開始
 
@@ -53,32 +56,33 @@
 
 ```text
 W11Tool/
-├── _dev/
-│   ├── build.ps1             # 打包腳本：動態組裝所有模組為 Polyglot 單一 .bat 執行檔
-│   └── code_dump.ps1         # 開發輔助：匯出目錄樹與完整原始碼快照（自動排除打包產物）
-├── _modules/
-│   ├── config.psd1           # 中央設定檔（軟體清單、GitHub 專案、線上工具、KMS 清單）
-│   ├── github.ps1            # GitHub Releases 專案下載、解壓部署與版本追蹤模組
-│   ├── guides.ps1            # 工具說明與圖形化速查表模組（NVCleanstall WPF 中文對照視窗）
-│   ├── menu.ps1              # 主程式進入點與系統狀態儀表板
-│   ├── office.ps1            # ODT 自動下載、XML 生成與 Office 部署/精簡/啟動模組
-│   ├── online.ps1            # 線上 PowerShell 工具即時載入執行模組
-│   ├── software.ps1          # WinGet 軟體雙欄選單安裝與全機更新模組
-│   ├── system.ps1            # 系統登錄檔調校、電源計畫、Game Bar 移除與 Defender 控制
-│   ├── ui.psm1               # 終端機 TUI 繪製引擎（CJK 寬度對齊、雙欄網格、方向鍵分頁選單）
-│   ├── updater.ps1           # GitHub Releases API 版本更新腳本
-│   └── utils.psm1            # 核心工具函式（硬體資訊快取、網路檢測、WinGet 修復、多選解析）
-└── start.bat                 # 開發模式啟動入口（自動 UTF-8 編碼與 UAC 提權）
+├── _src/
+│   ├── app_github.ps1          # GitHub Releases 專案下載、解壓部署與版本追蹤模組
+│   ├── app_office.ps1          # ODT 自動下載、XML 生成與 Office 部署/精簡/啟動模組
+│   ├── app_online.ps1          # 線上 PowerShell 工具即時載入執行模組
+│   ├── app_software.ps1        # WinGet 軟體雙欄多選安裝與全機更新模組
+│   ├── app_tweaks.ps1          # 系統登錄檔調校、電源計畫、Game Bar 移除與 Defender 控制
+│   ├── core_config.psd1        # 中央設定檔（軟體清單、GitHub 專案、線上工具、KMS 清單）
+│   ├── core_downloader.psm1    # 共用下載引擎（支援 HTTP Range 斷線續傳與進度條顯示）
+│   ├── core_github_api.psm1    # 共用 GitHub Releases API 查詢、Token 驗證與速率限制處理
+│   ├── core_menu.ps1           # 主程式進入點與系統狀態儀表板
+│   ├── core_updater.ps1        # 工具箱自動版本更新檢查與下載模組
+│   ├── core_utils.psm1         # 核心工具函式（硬體資訊快取、網路檢測、WinGet 修復）
+│   ├── dev_build.ps1           # 打包腳本：動態組裝所有模組為 Polyglot 單一 .bat 與 .ps1 執行檔
+│   ├── dev_code_dump.ps1       # 開發輔助：匯出目錄樹與完整原始碼快照（自動排除打包產物）
+│   ├── ui_engine.psm1          # 無閃爍終端機 TUI 引擎（單選游標選單、雙區多選分頁、IME 控制）
+│   └── ui_guides.ps1           # 工具說明與圖形化速查表模組（NVCleanstall WPF 中文對照視窗）
+└── start.bat                   # 開發模式啟動入口（自動 UTF-8 編碼、UAC 提權與全域錯誤攔截）
 ```
 
 ## ⚙️ 自訂擴充教學
 
-所有清單皆集中於 `_modules/config.psd1`，無需修改主程式邏輯即可自由擴充：
+所有清單皆集中於 `_src/core_config.psd1`，無需修改主程式邏輯即可自由擴充：
 
-### 1. 新增 WinGet 常用軟體或快捷包
+### 1. 新增 WinGet 常用軟體
 在 `SoftwareList` 中加入套件資訊（支援 `winget` 與 `msstore` 來源）：
 ```powershell
-@{ Cat = "開發"; Name = "Git"; Id = "Git.Git"; Src = "winget" }
+@{ Cat = "開發"; Name = "Git"; Id = "Git.Git"; Src = "winget"; Desc = "分散式版本控制系統" }
 ```
 
 ### 2. 新增 GitHub Releases 追蹤專案
@@ -97,7 +101,7 @@ W11Tool/
 ## 📋 系統需求
 
 - **作業系統**：Windows 11（亦相容於多數 Windows 10 環境）
-- **執行環境**：內建 Windows PowerShell 5.1+、`curl.exe` 與 `winget`（應用程式安裝程式）
+- **執行環境**：內建 Windows PowerShell 5.1+ 與 `winget`（應用程式安裝程式）
 - **權限需求**：需以**系統管理員身分**執行（啟動器會自動觸發 UAC 提權）
 
 ## 🤖 AI 輔助開發聲明

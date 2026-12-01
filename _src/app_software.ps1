@@ -1,4 +1,8 @@
-﻿function Show-SoftwareInstallMenu {
+﻿# ==============================================================================
+# app_software.ps1 - WinGet 常用與內建軟體批次安裝與全機更新模組 (v0.4.0)
+# ==============================================================================
+
+function Show-SoftwareInstallMenu {
     param([string]$RootDir)
     if (-not (Test-InternetConnection)) { return }
     if (-not (Confirm-WinGetReady)) { return }
@@ -7,7 +11,7 @@
     $list = @($cfg.SoftwareList)
 
     if ($list.Count -eq 0) {
-        Write-Status -Level "WARN" -Message "config.psd1 中尚未設定任何 SoftwareList 項目。"
+        Write-Status -Level "WARN" -Message "core_config.psd1 中尚未設定任何 SoftwareList 項目。"
         Wait-UserPause -Message "<< 按 Enter 繼續 >>"
         return
     }
@@ -24,6 +28,9 @@
             }
         }
         if ($validIndices.Count -eq 0) { return }
+
+        Clear-Host
+        Show-Header -Subtitle "批次安裝進度" -RootDir $RootDir
 
         $total = $validIndices.Count
         $step  = 0
@@ -59,88 +66,64 @@
         Wait-UserPause -Message "<< 批次作業完成，按 Enter 繼續 >>"
     }
 
-    $pageSize = 40
-    $pageRows = @()
-    for ($start = 0; $start -lt $list.Count; $start += $pageSize) {
-        $end = [Math]::Min($start + $pageSize - 1, $list.Count - 1)
-        $pageRows += ,@($start..$end)
-    }
-
-    $div      = Get-LineDivider
-    $colWidth = [Math]::Floor(($global:WinToolWidth - 3) / 2)
-
-    Invoke-PagedMenu -Subtitle "常用與內建軟體安裝" -Items $pageRows -PageSize 1 -Compact `
-        -RenderItem {
-            param($sliceIndices, $pageIdx)
-            $slice = @($sliceIndices | ForEach-Object {
-                [PSCustomObject]@{
-                    GlobalIdx = $_
-                    Item      = $list[$_]
-                }
-            })
-            $half = [Math]::Ceiling($slice.Count / 2)
-
-            for ($r = 0; $r -lt $half; $r++) {
-                $leftEntry = $slice[$r]
-                $leftNum   = $leftEntry.GlobalIdx + 1
-                $leftBase  = " [{0,2}] [{1}] {2}" -f $leftNum, $leftEntry.Item.Cat, $leftEntry.Item.Name
-                $leftDone  = $script:installedSet.Contains($leftEntry.Item.Id)
-                $leftTag   = if ($leftDone) { "[已裝]" } else { "" }
-
-                if ($leftDone) {
-                    $lSpace = [Math]::Max(1, $colWidth - (Get-VisualWidth $leftBase) - (Get-VisualWidth $leftTag))
-                    Write-Host -NoNewline $leftBase
-                    Write-Host -NoNewline (" " * $lSpace)
-                    Write-Host -NoNewline $leftTag -ForegroundColor Green
-                } else {
-                    Write-Host -NoNewline (Format-PadRight $leftBase $colWidth)
-                }
-
-                $rightPos = $r + $half
-                if ($rightPos -lt $slice.Count) {
-                    Write-Host -NoNewline " │ " -ForegroundColor DarkGray
-                    $rightEntry = $slice[$rightPos]
-                    $rightNum   = $rightEntry.GlobalIdx + 1
-                    $rightBase  = " [{0,2}] [{1}] {2}" -f $rightNum, $rightEntry.Item.Cat, $rightEntry.Item.Name
-                    $rightDone  = $script:installedSet.Contains($rightEntry.Item.Id)
-                    $rightTag   = if ($rightDone) { "[已裝]" } else { "" }
-
-                    if ($rightDone) {
-                        $rSpace = [Math]::Max(1, $colWidth - (Get-VisualWidth $rightBase) - (Get-VisualWidth $rightTag))
-                        Write-Host -NoNewline $rightBase
-                        Write-Host -NoNewline (" " * $rSpace)
-                        Write-Host $rightTag -ForegroundColor Green
-                    } else {
-                        Write-Host $rightBase
-                    }
-                } else {
-                    Write-Host ""
-                }
-            }
-        } `
-        -RenderFooterCommands {
-            Write-Host $div -ForegroundColor DarkCyan
-            Write-Host " [數字] 多選安裝 (如: 1,3,5-8)  │  [F] 重新掃描狀態  │  [N] NVCleanstall 說明對照表"
-        } `
-        -OnCommand {
-            param($raw)
-            if ($raw -ieq "N") {
-                Show-NVCleanstallGuide
-                return
-            }
-
-            if ($raw -ieq "F") {
+    $actionButtons = @(
+        @{
+            Id     = "SCAN"
+            Key    = "F"
+            Label  = "重新掃描本機已安裝狀態"
+            Action = {
+                param($picked)
                 Write-Host ""
                 Write-Status -Level "INFO" -Message "正在重新掃描本機已安裝軟體狀態..."
                 $script:installedSet = Get-InstalledWinGetIds -ForceRefresh
-                return
+                return "REFRESH"
             }
-
-            $parsed = @(Resolve-MultiSelection -InputStr $raw -MaxCount $list.Count)
-            if ($parsed.Count -gt 0) {
-                & $invokeInstallIndices -Indices $parsed
+        },
+        @{
+            Id     = "GUIDE"
+            Key    = "N"
+            Label  = "NVCleanstall 中文說明對照表"
+            Action = {
+                param($picked)
+                Show-NVCleanstallGuide
+                return "REFRESH"
+            }
+        },
+        @{
+            Id     = "BACK"
+            Key    = "0"
+            Label  = "返回主選單"
+            Action = {
+                param($picked)
+                return "RETURN"
             }
         }
+    )
+
+    Invoke-MultiSelectMenu `
+        -Subtitle "常用與內建軟體安裝" `
+        -Items $list `
+        -LayoutMode "DoubleColumn" `
+        -PageSize 24 `
+        -RootDir $RootDir `
+        -FormatItem {
+            param($item, $globalIdx)
+            $isDone = $script:installedSet.Contains($item.Id)
+            return @{
+                Cat      = $item.Cat
+                Name     = $item.Name
+                Tag      = if ($isDone) { "[已裝]" } else { "" }
+                TagColor = "Green"
+                Desc     = $item.Desc
+            }
+        } `
+        -ExecutePrefix "安裝已勾選的項目：" `
+        -OnExecuteSelected {
+            param($pickedIndices)
+            & $invokeInstallIndices -Indices $pickedIndices
+            return "REFRESH"
+        } `
+        -ActionButtons $actionButtons
 }
 
 function Invoke-SystemSoftwareUpdate {

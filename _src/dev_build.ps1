@@ -1,8 +1,8 @@
 ﻿param([string]$RootDir = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = "Stop"
 
-$modulesDir = Join-Path $RootDir "_modules"
-$configPath = Join-Path $modulesDir "config.psd1"
+$modulesDir = Join-Path $RootDir "_src"
+$configPath = Join-Path $modulesDir "core_config.psd1"
 $configRaw  = Get-Content $configPath -Raw -Encoding UTF8
 $configData = Import-PowerShellDataFile -Path $configPath
 
@@ -17,7 +17,12 @@ $ps1Path = Join-Path $RootDir $ps1Name
 Write-Host "[INFO] 正在動態組裝單一執行檔 ($batName 與 $ps1Name)..." -ForegroundColor Cyan
 
 # 依相依順序動態掃描並封裝所有 .psm1 模組
-$psmOrdered = @("utils.psm1", "ui.psm1")
+$psmOrdered = @(
+    "core_utils.psm1",
+    "ui_engine.psm1",
+    "core_downloader.psm1",
+    "core_github_api.psm1"
+)
 $allPsm = Get-ChildItem -Path $modulesDir -Filter "*.psm1" | Sort-Object {
     $idx = $psmOrdered.IndexOf($_.Name)
     if ($idx -ge 0) { $idx } else { 999 }
@@ -41,15 +46,14 @@ foreach ($psm in $allPsm) {
     [void]$coreSb.AppendLine("New-Module -Name `"$modName`" -ScriptBlock ([ScriptBlock]::Create(`$src_$($psm.BaseName))) | Import-Module -Force")
 }
 
-# 動態注入所有功能 .ps1 腳本 (排除 menu.ps1，最後再放入 menu.ps1)
-$featureScripts = Get-ChildItem -Path $modulesDir -Filter "*.ps1" | Where-Object { $_.Name -ne "menu.ps1" } | Sort-Object Name
+# 動態注入所有功能 .ps1 腳本 (排除 core_menu.ps1 與 dev_*，最後再放入 core_menu.ps1)
+$featureScripts = Get-ChildItem -Path $modulesDir -Filter "*.ps1" | Where-Object { $_.Name -ne "core_menu.ps1" -and $_.Name -notlike "dev_*" } | Sort-Object Name
 foreach ($scr in $featureScripts) {
     [void]$coreSb.AppendLine((Get-Content $scr.FullName -Raw -Encoding UTF8))
 }
 
-$menuRaw = Get-Content (Join-Path $modulesDir "menu.ps1") -Raw -Encoding UTF8
-$menuRaw = $menuRaw -replace '(?m)^\s*Import-Module.*\.psm1.*$', ''
-$menuRaw = $menuRaw -replace '(?s)Get-ChildItem\s+-Path\s+\$PSScriptRoot.*?ForEach-Object\s*\{.*?\}', ''
+$menuRaw = Get-Content (Join-Path $modulesDir "core_menu.ps1") -Raw -Encoding UTF8
+$menuRaw = $menuRaw -replace '(?s)# <DEV_ONLY_START>.*?# <DEV_ONLY_END>\r?\n?', ''
 [void]$coreSb.AppendLine($menuRaw)
 
 $coreBody = $coreSb.ToString()
@@ -69,7 +73,7 @@ $batSb = New-Object System.Text.StringBuilder
 [void]$batSb.AppendLine('set "WIN_TOOL_ROOT=%~dp0"')
 [void]$batSb.AppendLine('if "%WIN_TOOL_ROOT:~-1%"=="\" set "WIN_TOOL_ROOT=%WIN_TOOL_ROOT:~0,-1%"')
 [void]$batSb.AppendLine('set "WIN_TOOL_FILE=%~f0"')
-[void]$batSb.AppendLine('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& ([ScriptBlock]::Create((Get-Content -LiteralPath $env:WIN_TOOL_FILE -Raw -Encoding UTF8)))"')
+[void]$batSb.AppendLine('powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "try { & ([ScriptBlock]::Create((Get-Content -LiteralPath $env:WIN_TOOL_FILE -Raw -Encoding UTF8))) } catch { Write-Host \"`n[FATAL ERROR] $($_.Exception.Message)\" -ForegroundColor Red; Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray; Read-Host ''按 Enter 結束'' }"')
 [void]$batSb.AppendLine('exit /b %ERRORLEVEL%')
 [void]$batSb.AppendLine('#>')
 [void]$batSb.AppendLine('')

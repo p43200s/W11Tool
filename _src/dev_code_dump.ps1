@@ -1,7 +1,7 @@
 ﻿param([string]$RootDir = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = "Stop"
 
-$configPath = Join-Path $RootDir "_modules\config.psd1"
+$configPath = Join-Path $RootDir "_src\core_config.psd1"
 $configData = Import-PowerShellDataFile -Path $configPath
 
 $safeAppName = ($configData.AppName -replace '[\\/:*?"<>|\s]+', '').Trim()

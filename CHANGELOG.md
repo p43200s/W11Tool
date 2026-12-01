@@ -1,5 +1,46 @@
 # 更新日誌
 
+## [0.4.0] - 2026-12-01
+
+### 新增
+
+- 無閃爍終端機游標互動與雙區多選 UI 引擎 (`_src/ui_engine.psm1`)：
+  - 全面取代傳統輸入編號的操作模式，改為基於 `[Console]::SetCursorPosition` 局部重繪的無閃爍互動介面：
+    - 單選游標選單 (`Invoke-CursorMenu`)：套用至主選單、系統調校、Office 部署與線上工具庫，支援 `↑` / `↓` 方向鍵移動游標 `▶`、`Enter` 執行、`Esc` / `0` 返回、單鍵與多位數快捷鍵直達（如連按 `99`），以及按 `H` 切換列表右側說明展開/收合。
+    - 雙區多選分頁引擎 (`Invoke-MultiSelectMenu`)：套用至「常用與內建軟體安裝」（`DoubleColumn` 雙欄網格）與「GitHub 專案管理中心」（`SingleColumnDetail` 明細清單），支援四向方向鍵移動、`Space` / `Enter` 切換勾選狀態 `[○]`、`Tab` 鍵於清單區與底部動作按鈕區之間快跳、`PageUp` / `PageDown` 跨頁保留已勾選項目，以及未勾選時直接按 `D` 刪除游標所在的 GitHub 專案。
+  - 內建終端機輸入法自動控制 (`WinToolImeHelper`)：透過 `imm32.dll` 與 `GetAsyncKeyState` 在進入選單時自動切換為英文模式，避免中文輸入法攔截空白鍵勾選操作，離開選單時自動還原原本的輸入法狀態。
+  - 新增全形/半形字元精準截斷 (`Limit-StringDisplayWidth`) 與畫面底部動態功能說明列，移動游標時即時顯示當前項目的詳細用途說明。
+- HTTP Range 斷線續傳與進度條共用下載引擎 (`_src/core_downloader.psm1`)：
+  - 新增 `Invoke-ResumableDownload` 函式並套用至 GitHub 專案下載、Office Deployment Tool (ODT) 取得與工具箱自我更新流程。
+  - 支援 `.part` 暫存檔與 HTTP `206 Partial Content` 斷線續傳、即時進度條、傳輸速度（MB/s）顯示，以及網路異常中斷時保留進度供下次接續下載。
+- 共用 GitHub Releases API 模組 (`_src/core_github_api.psm1`)：
+  - 統一封裝 `Get-GitHubReleaseInfo` 與 `Select-GitHubReleaseAsset`，供 `app_github.ps1` 與 `core_updater.ps1` 共用，支援 `GITHUB_TOKEN` 驗證與 `X-RateLimit-Reset` 配額重置時間提示。
+- 補齊常用軟體清單功能說明 (`_src/core_config.psd1`)：為 `SoftwareList` 內所有 48 項軟體新增繁體中文 `Desc` 說明欄位，並更新 `DefaultVer` 為 `0.4.0`。
+
+### 調整
+
+- 重構各功能模組介面與下載流程 (`_src/core_menu.ps1` / `_src/app_*.ps1` / `_src/core_updater.ps1`)：
+  - 將主選單與各子選單全面遷移至 `Invoke-CursorMenu` 與 `Invoke-MultiSelectMenu` 架構。
+  - 移除 `app_github.ps1` 內部重複的 API 查詢邏輯，改為呼叫共用模組；移除舊版下載檔時同步清理殘留的 `.part` 暫存檔。
+- 優化開發模式啟動與打包腳本維護性 (`start.bat` / `_src/core_menu.ps1` / `_src/dev_build.ps1`)：
+  - 在 `core_menu.ps1` 加入 `# <DEV_ONLY_START>` 與 `# <DEV_ONLY_END>` 區段標記，讓 `dev_build.ps1` 打包時能精準剔除開發期動態載入區塊並按相依順序封裝新增的 `.psm1` 模組。
+  - 為 `start.bat` 與 `dev_build.ps1` 產出的 `.bat` 執行檔加入頂層 `try / catch` 全域錯誤攔截，發生嚴重例外時顯示 `[FATAL ERROR]` 與堆疊追蹤並暫停視窗，避免畫面直接閃退。
+  - 強化 `_src/core_utils.psm1` 中 `Get-WinToolConfig` 的檔案存在檢查與明確錯誤提示。
+
+## [0.3.6] - 2026-12-01
+
+### 調整
+
+- 專案原始碼目錄扁平化與功能前綴重構（`_src/` / `start.bat` / `README.md`）：
+  - 將原 `_modules` 與 `_dev` 目錄合併重構為單一 `_src` 目錄，並依模組職責統一加上功能分類前綴，提升檔案架構辨識度與擴充性：
+    - 核心架構 (`core_`)：`core_config.psd1`、`core_menu.ps1`、`core_updater.ps1`、`core_utils.psm1`
+    - 功能應用 (`app_`)：`app_github.ps1`、`app_office.ps1`、`app_online.ps1`、`app_software.ps1`、`app_tweaks.ps1`
+    - 介面引擎 (`ui_`)：`ui_engine.psm1`、`ui_guides.ps1`
+    - 開發工具 (`dev_`)：`dev_build.ps1`、`dev_code_dump.ps1`
+  - 同步更新 `start.bat` 啟動入口、`_src/core_utils.psm1` 設定檔載入路徑、`_src/dev_code_dump.ps1` 快照設定路徑與 `README.md` 目錄結構說明。
+  - 更新 `_src/core_menu.ps1` 與 `_src/dev_build.ps1` 的動態腳本掃描過濾條件，自動排除 `dev_` 開發工具腳本，避免被打包或載入至正式執行環境。
+- 強化開發腳本檔案編碼相容性（`_src/.ps1` / `_src/.psm1`）：統一將所有 PowerShell 原始碼存為 `UTF-8 with BOM` 編碼，確保在 Windows PowerShell 5.1 環境下能穩定解析中文字元與腳本語法。
+
 ## [0.3.5] - 2026-12-01
 
 ### 新增

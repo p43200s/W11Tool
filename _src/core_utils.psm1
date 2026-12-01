@@ -8,9 +8,13 @@ $script:InstalledIdSet  = $null
 
 function Get-WinToolConfig {
     param([string]$RootDir = $env:WIN_TOOL_ROOT)
-    if ($global:WinToolConfig) { return $global:WinToolConfig }
-    $global:WinToolConfig = Import-PowerShellDataFile (Join-Path $RootDir "_modules\config.psd1")
-    return $global:WinToolConfig
+    if ($null -ne $global:WinToolConfig) { return $global:WinToolConfig }
+    $cfgFile = Join-Path $RootDir "_src\core_config.psd1"
+    if (Test-Path $cfgFile) {
+        $global:WinToolConfig = Import-PowerShellDataFile $cfgFile
+        return $global:WinToolConfig
+    }
+    throw "找不到設定檔：$cfgFile，且記憶體中未注入 WinToolConfig。"
 }
 
 function Get-AppVersion {
