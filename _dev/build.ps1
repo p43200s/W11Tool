@@ -6,9 +6,7 @@ $configPath = Join-Path $modulesDir "config.psd1"
 $configRaw  = Get-Content $configPath -Raw -Encoding UTF8
 $configData = Import-PowerShellDataFile -Path $configPath
 
-$autoVer  = $configData.DefaultVer
-$verInput = (Read-Host "`n請輸入打包版本號 (直接按 Enter 使用設定檔版本 $autoVer)").Trim()
-$verTag   = if ($verInput) { $verInput } else { $autoVer }
+$verTag = $configData.DefaultVer
 
 $batName = "W11Tool_$verTag.bat"
 $batPath = Join-Path $RootDir $batName

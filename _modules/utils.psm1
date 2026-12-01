@@ -185,23 +185,57 @@ function Confirm-WinGetReady {
 function Get-InstalledWinGetIds {
     param([switch]$ForceRefresh)
     if ($script:InstalledIdSet -and -not $ForceRefresh) {
-        return $script:InstalledIdSet
+        return ,$script:InstalledIdSet
     }
 
     $set = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
+
+    # 1. 透過 WinGet 匯出 JSON 清單（結構化輸出，不受視窗寬度影響，也不會改變視窗大小）
+    $tmpJson = Join-Path $env:TEMP "winget_installed_$([guid]::NewGuid().ToString('N')).json"
     try {
-        $rawList = winget list --accept-source-agreements 2>$null
-        foreach ($line in $rawList) {
-            # 擷取標準套件 ID (包含點號如 Valve.Steam 或 12 碼英數 MSStore ID 如 9P8LTPGCBZXD)
-            if ($line -match '\s([A-Za-z0-9\-\+]+(?:\.[A-Za-z0-9\-\+]+)+|9[A-Z0-9]{11})\s') {
-                [void]$set.Add($Matches[1])
+        winget export -o "$tmpJson" --accept-source-agreements >$null 2>&1
+        if (Test-Path $tmpJson) {
+            $exportData = Get-Content $tmpJson -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($src in $exportData.Sources) {
+                foreach ($pkg in $src.Packages) {
+                    if ($pkg.PackageIdentifier) {
+                        [void]$set.Add($pkg.PackageIdentifier)
+                    }
+                }
             }
         }
     } catch {
-        # 忽略掃描異常，回傳空集合不影響安裝流程
+        # 忽略匯出異常
+    } finally {
+        if (Test-Path $tmpJson) { Remove-Item $tmpJson -Force -ErrorAction SilentlyContinue }
     }
+
+    # 2. 內建 Store App 偵測
+    $appxMap = @{
+        "Microsoft.Paint"             = "9PCFS5B6T720"
+        "Microsoft.WindowsCalculator" = "9WZDNCRFHVN5"
+        "Microsoft.Windows.Photos"    = "9FZBMKLG03D3"
+        "Microsoft.ScreenSketch"      = "9MZ95KL8MR0L"
+        "Microsoft.WindowsTerminal"   = "9NBLGGH4MS6B"
+        "Microsoft.PowerToys"         = "Microsoft.PowerToys"
+    }
+    $installedAppx = @(Get-AppxPackage -ErrorAction SilentlyContinue).Name
+    foreach ($key in $appxMap.Keys) {
+        if ($installedAppx -contains $key) {
+            [void]$set.Add($appxMap[$key])
+        }
+    }
+
+    # 3. 常見傳統安裝路徑補齊
+    if ((Test-Path "$env:ProgramFiles\7-Zip\7z.exe") -or (Test-Path "${env:ProgramFiles(x86)}\7-Zip\7z.exe")) {
+        [void]$set.Add("7zip.7zip")
+    }
+    if ((Test-Path "$env:ProgramFiles\PowerToys\PowerToys.exe") -or (Test-Path "$env:LOCALAPPDATA\PowerToys\PowerToys.exe")) {
+        [void]$set.Add("Microsoft.PowerToys")
+    }
+
     $script:InstalledIdSet = $set
-    return $set
+    return ,$set
 }
 
 function Set-RegistryValue {

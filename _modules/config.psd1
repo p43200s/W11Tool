@@ -1,7 +1,7 @@
 ﻿@{
     # 專案標題與預設版本
     AppName    = "Windows 11 裝機工具箱"
-    DefaultVer = "0.3.4"
+    DefaultVer = "0.3.5"
 
     # 線上工具庫 (Type 支援: irm_iex / web)
     OnlineTools = @(
@@ -36,7 +36,7 @@
         @{ Cat = "網路"; Name = "Firefox";                      Id = "Mozilla.Firefox";                         Src = "winget" }
         @{ Cat = "網路"; Name = "AnyDesk";                      Id = "AnyDesk.AnyDesk";                         Src = "winget" }
         @{ Cat = "網路"; Name = "qBittorrent";                  Id = "qBittorrent.qBittorrent";                 Src = "winget" }
-        @{ Cat = "通訊"; Name = "LINE";                         Id = "LINE.LINE";                               Src = "winget" }
+        @{ Cat = "通訊"; Name = "LINE";                         Id = "XPFCC4CD725961";                          Src = "msstore" }
         @{ Cat = "通訊"; Name = "Discord";                      Id = "Discord.Discord";                         Src = "winget" }
         @{ Cat = "遊戲"; Name = "Steam";                        Id = "Valve.Steam";                             Src = "winget" }
         @{ Cat = "編輯"; Name = "Notepad++";                    Id = "Notepad++.Notepad++";                     Src = "winget" }
@@ -57,11 +57,13 @@
         @{ Cat = "監控"; Name = "HWMonitor";                    Id = "CPUID.HWMonitor";                         Src = "winget" }
         @{ Cat = "監控"; Name = "CrystalDiskInfo";              Id = "CrystalMarkSOFTWARE.CrystalDiskInfo";     Src = "winget" }
         @{ Cat = "監控"; Name = "HWiNFO";                       Id = "REALiX.HWiNFO";                           Src = "winget" }
-        @{ Cat = "美工"; Name = "GIMP";                         Id = "GIMP.GIMP.3";                             Src = "winget" }
-        @{ Cat = "美工"; Name = "Krita";                        Id = "KDE.Krita";                               Src = "winget" }
-        @{ Cat = "美工"; Name = "Inkscape";                     Id = "Inkscape.Inkscape";                       Src = "winget" }
-        @{ Cat = "美工"; Name = "Paint.NET";                    Id = "dotPDN.PaintDotNet";                      Src = "winget" }
-        @{ Cat = "美工"; Name = "Blender";                      Id = "BlenderFoundation.Blender";               Src = "winget" }
+        @{ Cat = "影像"; Name = "GIMP";                         Id = "GIMP.GIMP.3";                             Src = "winget" }
+        @{ Cat = "影像"; Name = "Krita";                        Id = "KDE.Krita";                               Src = "winget" }
+        @{ Cat = "影像"; Name = "Inkscape";                     Id = "Inkscape.Inkscape";                       Src = "winget" }
+        @{ Cat = "影像"; Name = "Paint.NET";                    Id = "dotPDN.PaintDotNet";                      Src = "winget" }
+        @{ Cat = "影像"; Name = "Blender";                      Id = "BlenderFoundation.Blender";               Src = "winget" }
+        @{ Cat = "模擬"; Name = "Oracle VirtualBox";            Id = "Oracle.VirtualBox";                       Src = "winget" }
+        @{ Cat = "光碟"; Name = "AnyBurn";                      Id = "PowerSoftware.AnyBurn";                   Src = "winget" }
         @{ Cat = "元件"; Name = "Java Runtime Environment";     Id = "Oracle.JavaRuntimeEnvironment";           Src = "winget" }
         @{ Cat = "元件"; Name = "VC++ 2015-2022 (x64)";          Id = "Microsoft.VCRedist.2015+.x64";           Src = "winget" }
         @{ Cat = "元件"; Name = "VC++ 2015-2022 (x86)";          Id = "Microsoft.VCRedist.2015+.x86";           Src = "winget" }
@@ -87,6 +89,13 @@
 
     # GitHub Releases 工具下載清單
     GitHubList = @(
+        @{
+            Name    = "PortableDEV"
+            Repo    = "p43200s/PortableDEV"
+            Tag     = ""
+            Pattern = "*.bat"
+            Desc    = "免安裝開發環境與常用工具套件整合包"
+        }
         @{
             Name    = "balenaEtcher"
             Repo    = "balena-io/etcher"

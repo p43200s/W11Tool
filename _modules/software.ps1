@@ -13,7 +13,7 @@
     }
 
     Write-Status -Level "INFO" -Message "正在比對本機已安裝軟體狀態..."
-    $installedSet = Get-InstalledWinGetIds
+    $script:installedSet = Get-InstalledWinGetIds
 
     $invokeInstallIndices = {
         param([int[]]$Indices)
@@ -31,18 +31,29 @@
             $step++
             $app = $list[$idx - 1]
 
-            if ($installedSet.Contains($app.Id)) {
+            if ($script:installedSet.Contains($app.Id)) {
                 Write-Host "`n[$step/$total] 跳過已安裝：$($app.Name)" -ForegroundColor DarkGray
                 continue
             }
 
             Write-Host "`n[$step/$total] 正在安裝: $($app.Name) ($($app.Id))" -ForegroundColor Cyan
             winget install --id "$($app.Id)" --source "$($app.Src)" --silent --accept-package-agreements --accept-source-agreements
-            if ($LASTEXITCODE -eq 0) {
-                Write-Status -Level "OK" -Message "$($app.Name) 安裝成功。"
-                [void]$installedSet.Add($app.Id)
+            $exitCode = $LASTEXITCODE
+
+            # 0x8A150010 (-1978335216): 安裝程式雜湊值不符 (常見於 LINE 等官方直接覆蓋安裝檔的軟體)
+            if ($exitCode -eq -1978335216) {
+                Write-Status -Level "WARN" -Message "$($app.Name) 官方安裝檔雜湊值 (Hash) 尚未更新，正嘗試略過雜湊驗證重新安裝..."
+                winget install --id "$($app.Id)" --source "$($app.Src)" --silent --ignore-security-hash --accept-package-agreements --accept-source-agreements
+                $exitCode = $LASTEXITCODE
+            }
+
+            # 0x8A15002B (-1978335189): 已經安裝且無可用更新
+            if ($exitCode -eq 0 -or $exitCode -eq -1978335189) {
+                Write-Status -Level "OK" -Message "$($app.Name) 安裝完成（或已是最新版本）。"
+                [void]$script:installedSet.Add($app.Id)
             } else {
-                Write-Status -Level "WARN" -Message "$($app.Name) 已是最新版本或安裝異常。"
+                $hexCode = "0x{0:X8}" -f $exitCode
+                Write-Status -Level "ERR" -Message "$($app.Name) 安裝失敗 (錯誤碼: $hexCode)。"
             }
         }
         Wait-UserPause -Message "<< 批次作業完成，按 Enter 繼續 >>"
@@ -73,7 +84,7 @@
                 $leftEntry = $slice[$r]
                 $leftNum   = $leftEntry.GlobalIdx + 1
                 $leftBase  = " [{0,2}] [{1}] {2}" -f $leftNum, $leftEntry.Item.Cat, $leftEntry.Item.Name
-                $leftDone  = $installedSet.Contains($leftEntry.Item.Id)
+                $leftDone  = $script:installedSet.Contains($leftEntry.Item.Id)
                 $leftTag   = if ($leftDone) { "[已裝]" } else { "" }
 
                 if ($leftDone) {
@@ -91,7 +102,7 @@
                     $rightEntry = $slice[$rightPos]
                     $rightNum   = $rightEntry.GlobalIdx + 1
                     $rightBase  = " [{0,2}] [{1}] {2}" -f $rightNum, $rightEntry.Item.Cat, $rightEntry.Item.Name
-                    $rightDone  = $installedSet.Contains($rightEntry.Item.Id)
+                    $rightDone  = $script:installedSet.Contains($rightEntry.Item.Id)
                     $rightTag   = if ($rightDone) { "[已裝]" } else { "" }
 
                     if ($rightDone) {
@@ -121,7 +132,7 @@
             if ($raw -ieq "F") {
                 Write-Host ""
                 Write-Status -Level "INFO" -Message "正在重新掃描本機已安裝軟體狀態..."
-                $installedSet = Get-InstalledWinGetIds -ForceRefresh
+                $script:installedSet = Get-InstalledWinGetIds -ForceRefresh
                 return
             }
 

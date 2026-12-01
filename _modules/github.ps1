@@ -194,21 +194,21 @@ function Invoke-GitHubAssetInstall {
                 }
             }
         }
-    } elseif ($targetAsset.name -match '\.exe$') {
+    } elseif ($targetAsset.name -match '\.(exe|bat|cmd|ps1)$') {
         if (-not (Test-Path $extractDir)) {
             New-Item -Path $extractDir -ItemType Directory -Force | Out-Null
         } else {
             if ($curRecord.FileName -and $curRecord.FileName -ne $targetAsset.name) {
-                $oldExe = Join-Path $extractDir $curRecord.FileName
-                if (Test-Path $oldExe) {
-                    Remove-Item -Path $oldExe -Force -ErrorAction SilentlyContinue
+                $oldFile = Join-Path $extractDir $curRecord.FileName
+                if (Test-Path $oldFile) {
+                    Remove-Item -Path $oldFile -Force -ErrorAction SilentlyContinue
                 }
             }
         }
 
-        $destExe = Join-Path $extractDir $targetAsset.name
-        Copy-Item -LiteralPath $outFile -Destination $destExe -Force
-        Write-Status -Level "OK" -Message "已部署執行檔至: $destExe"
+        $destFile = Join-Path $extractDir $targetAsset.name
+        Copy-Item -LiteralPath $outFile -Destination $destFile -Force
+        Write-Status -Level "OK" -Message "已部署執行檔至: $destFile"
     }
 
     $State[$Item.Repo] = @{
@@ -252,7 +252,7 @@ function Remove-GitHubManagedProject {
         $zipPath = Join-Path $DownloadDir $curRecord.FileName
         if (Test-Path $zipPath) {
             Remove-Item -Path $zipPath -Force -ErrorAction SilentlyContinue
-            Write-Status -Level "WARN" -Message "已移除壓縮檔: $zipPath"
+            Write-Status -Level "WARN" -Message "已移除下載檔: $zipPath"
         }
     }
 
