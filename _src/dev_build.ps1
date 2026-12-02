@@ -79,24 +79,22 @@ exit /b %ERRORLEVEL%
 # ==========================================
 # 3. 輸出純 PowerShell 單一腳本 (.ps1)
 # ==========================================
-$ps1Header = @"
-# W11Tool v$verTag (Standalone PowerShell Edition)
-`$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not `$isAdmin) {
-    if (`$PSCommandPath) {
-        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File ```"`$PSCommandPath```"" -Verb RunAs
-        exit
-    } else {
-        Write-Warning "偵測到目前非系統管理員權限，請以「系統管理員身分」開啟終端機後再執行遠端指令！"
-        return
-    }
-}
-if ([string]::IsNullOrWhiteSpace(`$env:WIN_TOOL_ROOT)) {
-    `$env:WIN_TOOL_ROOT = if (`$PSCommandPath) { Split-Path -Parent `$PSCommandPath } else { "C:\Tools\W11Tool" }
-}
-if (-not (Test-Path `$env:WIN_TOOL_ROOT)) { New-Item -Path `$env:WIN_TOOL_ROOT -ItemType Directory -Force | Out-Null }
-if (`$PSCommandPath) { `$env:WIN_TOOL_FILE = `$PSCommandPath }
-"@
+$batHeader = @'
+<# :
+@echo off
+chcp 65001 >nul
+net session >nul 2>&1
+if errorlevel 1 (
+    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -Verb RunAs"
+    exit /b
+)
+set "WIN_TOOL_ROOT=%~dp0"
+if "%WIN_TOOL_ROOT:~-1%"=="\" set "WIN_TOOL_ROOT=%WIN_TOOL_ROOT:~0,-1%"
+set "WIN_TOOL_FILE=%~f0"
+powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "try { & ([ScriptBlock]::Create((Get-Content -LiteralPath $env:WIN_TOOL_FILE -Raw -Encoding UTF8))) } catch { Write-Host \"`n[FATAL ERROR] $($_.Exception.Message)\" -ForegroundColor Red; Write-Host $_.ScriptStackTrace -ForegroundColor DarkGray; Read-Host '按 Enter 結束' }"
+exit /b %ERRORLEVEL%
+#>
+'@
 
 # 寫入檔案：.bat 維持無 BOM（避免 cmd.exe 誤判首行）；.ps1 加上 BOM（讓 PS 5.1 正確識別 UTF-8）
 [System.IO.File]::WriteAllText($batPath, "$batHeader`r`n`r`n$coreBody`r`n", (New-Object System.Text.UTF8Encoding $false))

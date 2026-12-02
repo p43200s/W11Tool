@@ -1,19 +1,4 @@
-﻿# W11Tool v0.4.1 (Standalone PowerShell Edition)
-$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-if (-not $isAdmin) {
-    if ($PSCommandPath) {
-        Start-Process powershell.exe -ArgumentList "-NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`"" -Verb RunAs
-        exit
-    } else {
-        Write-Warning "偵測到目前非系統管理員權限，請以「系統管理員身分」開啟終端機後再執行遠端指令！"
-        return
-    }
-}
-if ([string]::IsNullOrWhiteSpace($env:WIN_TOOL_ROOT)) {
-    $env:WIN_TOOL_ROOT = if ($PSCommandPath) { Split-Path -Parent $PSCommandPath } else { "C:\Tools\W11Tool" }
-}
-if (-not (Test-Path $env:WIN_TOOL_ROOT)) { New-Item -Path $env:WIN_TOOL_ROOT -ItemType Directory -Force | Out-Null }
-if ($PSCommandPath) { $env:WIN_TOOL_FILE = $PSCommandPath }
+﻿
 
 $global:WinToolConfig = @{
     # 專案標題與預設版本
