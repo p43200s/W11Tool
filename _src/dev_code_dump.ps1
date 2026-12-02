@@ -1,13 +1,10 @@
 ﻿param([string]$RootDir = (Split-Path -Parent $PSScriptRoot))
 $ErrorActionPreference = "Stop"
 
-$configPath = Join-Path $RootDir "_src\core_config.psd1"
+$configPath = Join-Path $RootDir "_src\config.psd1"
 $configData = Import-PowerShellDataFile -Path $configPath
 
-$safeAppName = ($configData.AppName -replace '[\\/:*?"<>|\s]+', '').Trim()
-if ([string]::IsNullOrWhiteSpace($safeAppName)) { $safeAppName = "W11Tool" }
-$verTag = ($configData.DefaultVer -replace '^v', '').Trim()
-
+$verTag     = ($configData.DefaultVer -replace '^v', '').Trim()
 $outputFile = "W11Tool_${verTag}.txt"
 $outputPath = Join-Path $RootDir $outputFile
 

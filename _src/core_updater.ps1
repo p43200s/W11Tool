@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# core_updater.ps1 - W11Tool 自動版本更新檢查與下載模組 (v0.4.0)
+# core_updater.ps1 - W11Tool 自動版本更新檢查與下載模組 (v0.4.2)
 # ==============================================================================
 
 function Invoke-SelfUpdateCheck {
@@ -8,12 +8,19 @@ function Invoke-SelfUpdateCheck {
         [switch]$SilentIfLatest
     )
 
-    if (-not (Test-InternetConnection -Silent)) {
-        Start-Sleep -Seconds 1
-        if (-not (Test-InternetConnection -Silent)) {
-            return
-        }
+    # 自動檢查模式下，24 小時內已檢查過則直接跳過，避免每次開啟都等待 GitHub API
+    $chkFile = Join-Path $env:TEMP "W11Tool_UpdateCheck.txt"
+    if ($SilentIfLatest -and (Test-Path $chkFile)) {
+        try {
+            $lastChk = [DateTime]::Parse((Get-Content $chkFile -Raw).Trim())
+            if (((Get-Date) - $lastChk).TotalHours -lt 24) { return }
+        } catch {}
     }
+
+    if (-not (Test-InternetConnection -Silent)) { return }
+
+    # 記錄本次檢查時間戳記
+    try { (Get-Date).ToString("o") | Set-Content $chkFile -Encoding ASCII -Force } catch {}
 
     $currentVer = ((Get-AppVersion -RootDir $RootDir) -replace '^[vV]\s*', '').Trim()
     $repo       = "p43200s/W11Tool"
@@ -56,8 +63,7 @@ function Invoke-SelfUpdateCheck {
         Write-Host "       更新說明：$($release.name)" -ForegroundColor Gray
     }
 
-    $ans = (Read-Host "是否立即下載最新版本？(Y/n)").Trim()
-    if ($ans -ne "" -and $ans -ine "Y") {
+    if (-not (Confirm-CursorYesNo -Prompt "是否立即下載最新版本？" -DefaultYes $true)) {
         Write-Status -Level "WARN" -Message "已略過此次更新。"
         Wait-UserPause -Message "<< 按 Enter 進入主選單 >>"
         return

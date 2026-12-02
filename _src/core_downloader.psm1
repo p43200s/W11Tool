@@ -2,23 +2,6 @@
 # core_downloader.psm1 - 支援 HTTP Range 斷線續傳與進度顯示的共用下載引擎
 # ==============================================================================
 
-Add-Type -AssemblyName System.Net.Http
-
-function Write-DownloadStatus {
-    param(
-        [ValidateSet("INFO", "OK", "WARN", "ERR", "STEP")]
-        [string]$Level = "INFO",
-        [string]$Message
-    )
-    if (Get-Command -Name "Write-Status" -ErrorAction SilentlyContinue) {
-        Write-Status -Level $Level -Message $Message
-    } else {
-        $colorMap = @{ "INFO" = "Cyan"; "OK" = "Green"; "WARN" = "Yellow"; "ERR" = "Red"; "STEP" = "Magenta" }
-        Write-Host "[$Level] " -NoNewline -ForegroundColor $colorMap[$Level]
-        Write-Host $Message
-    }
-}
-
 function Invoke-ResumableDownload {
     param(
         [Parameter(Mandatory = $true)]
@@ -68,11 +51,11 @@ function Invoke-ResumableDownload {
         if ($existingBytes -gt 0) {
             $request.Headers.Range = New-Object System.Net.Http.Headers.RangeHeaderValue($existingBytes, $null)
             if (-not $Silent) {
-                Write-DownloadStatus -Level "INFO" -Message "偵測到未完成檔案，嘗試從 $([Math]::Round($existingBytes / 1MB, 2)) MB 處斷線續傳：$DisplayName"
+                Write-Status -Level "INFO" -Message "偵測到未完成檔案，嘗試從 $([Math]::Round($existingBytes / 1MB, 2)) MB 處斷線續傳：$DisplayName"
             }
         } else {
             if (-not $Silent) {
-                Write-DownloadStatus -Level "STEP" -Message "正在下載：$DisplayName"
+                Write-Status -Level "STEP" -Message "正在下載：$DisplayName"
             }
         }
 
@@ -83,7 +66,7 @@ function Invoke-ResumableDownload {
             if (Test-Path $DestinationPath) { Remove-Item $DestinationPath -Force }
             Move-Item -Path $tempPartPath -Destination $DestinationPath -Force
             if (-not $Silent) {
-                Write-DownloadStatus -Level "OK" -Message "檔案已完整存在，驗證完成：$DisplayName"
+                Write-Status -Level "OK" -Message "檔案已完整存在，驗證完成：$DisplayName"
             }
             return $true
         }
@@ -98,7 +81,7 @@ function Invoke-ResumableDownload {
         $isResuming = ($response.StatusCode -eq [System.Net.HttpStatusCode]::PartialContent)
         if ($existingBytes -gt 0 -and -not $isResuming) {
             if (-not $Silent) {
-                Write-DownloadStatus -Level "WARN" -Message "目標伺服器不支援斷線續傳，將從頭開始下載..."
+                Write-Status -Level "WARN" -Message "目標伺服器不支援斷線續傳，將從頭開始下載..."
             }
             $existingBytes = 0L
         }
@@ -160,7 +143,7 @@ function Invoke-ResumableDownload {
         Move-Item -Path $tempPartPath -Destination $DestinationPath -Force
 
         if (-not $Silent) {
-            Write-DownloadStatus -Level "OK" -Message "下載完成：$DisplayName"
+            Write-Status -Level "OK" -Message "下載完成：$DisplayName"
         }
         return $true
     }
@@ -170,7 +153,7 @@ function Invoke-ResumableDownload {
         if ($_.Exception.InnerException) {
             $errMsg += " ($($_.Exception.InnerException.Message))"
         }
-        Write-DownloadStatus -Level "ERR" -Message "下載發生錯誤 [$DisplayName]：$errMsg"
+        Write-Status -Level "ERR" -Message "下載發生錯誤 [$DisplayName]：$errMsg"
         Write-Host "  [提示] 已保留暫存進度檔 (.part)，排除網路問題後重新執行即可繼續下載。" -ForegroundColor DarkGray
         return $false
     }

@@ -1,5 +1,6 @@
 ﻿$global:ProgressPreference = 'SilentlyContinue'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 -bor [Net.SecurityProtocolType]::Tls13
+Add-Type -AssemblyName System.Net.Http
 
 $script:NetChecked      = $false
 $script:WinGetChecked   = $false
@@ -9,7 +10,7 @@ $script:InstalledIdSet  = $null
 function Get-WinToolConfig {
     param([string]$RootDir = $env:WIN_TOOL_ROOT)
     if ($null -ne $global:WinToolConfig) { return $global:WinToolConfig }
-    $cfgFile = Join-Path $RootDir "_src\core_config.psd1"
+    $cfgFile = Join-Path $RootDir "_src\config.psd1"
     if (Test-Path $cfgFile) {
         $global:WinToolConfig = Import-PowerShellDataFile $cfgFile
         return $global:WinToolConfig
@@ -37,17 +38,18 @@ function Get-SystemSummary {
     try {
         $osInfo  = Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion" -ErrorAction SilentlyContinue
         $edition = ($osInfo.ProductName -replace 'Windows ', 'Win' -replace 'Enterprise', 'Ent' -replace 'Professional', 'Pro')
-        if ($osInfo.CurrentBuildNumber -ge 22000) { $edition = $edition -replace 'Win10', 'Win11' }
+        if ([int]$osInfo.CurrentBuildNumber -ge 22000) { $edition = $edition -replace 'Win10', 'Win11' }
         $dispVer = if ($osInfo.DisplayVersion) { $osInfo.DisplayVersion } else { "" }
         $build   = $osInfo.CurrentBuildNumber
 
-        $cpuRaw  = (Get-CimInstance Win32_Processor -ErrorAction SilentlyContinue | Select-Object -First 1).Name
+        # 1. CPU 直接讀登錄檔 (免 WMI)
+        $cpuRaw  = (Get-ItemProperty "HKLM:\HARDWARE\DESCRIPTION\System\CentralProcessor\0" -Name "ProcessorNameString" -ErrorAction SilentlyContinue).ProcessorNameString
         $cpuName = ($cpuRaw -replace '\(R\)|\(TM\)|CPU|Processor|@.*|with Radeon.*|\d+-Core', '' -replace '\s+', ' ').Trim()
         if ($cpuName.Length -gt 30) { $cpuName = $cpuName.Substring(0, 30).Trim() }
 
-        # 讀取主機板廠牌與型號，並精簡常見 OEM 廠牌全名
-        $mbInfo = Get-CimInstance Win32_BaseBoard -ErrorAction SilentlyContinue | Select-Object -First 1
-        $mfgRaw = if ($mbInfo.Manufacturer) { $mbInfo.Manufacturer.Trim() } else { "" }
+        # 2. 主機板直接讀 BIOS 登錄檔 (免 WMI)
+        $biosInfo = Get-ItemProperty "HKLM:\HARDWARE\DESCRIPTION\System\BIOS" -ErrorAction SilentlyContinue
+        $mfgRaw   = if ($biosInfo.BaseBoardManufacturer) { $biosInfo.BaseBoardManufacturer.Trim() } else { "" }
         $mfg = switch -Regex ($mfgRaw) {
             'ASUSTeK'    { 'ASUS'; break }
             'Micro-Star' { 'MSI'; break }
@@ -62,94 +64,43 @@ function Get-SystemSummary {
             default      { ($mfgRaw -replace 'To be filled by O\.E\.M\.|Default string|System manufacturer', '').Trim() }
         }
 
-        $prodRaw = if ($mbInfo.Product) { $mbInfo.Product } else { "未知型號" }
+        $prodRaw = if ($biosInfo.BaseBoardProduct) { $biosInfo.BaseBoardProduct } else { "未知型號" }
         $prod    = ($prodRaw -replace 'To be filled by O\.E\.M\.|Default string|System Product Name', '未知型號' -replace '\s+', ' ').Trim()
-
-        # 若廠牌存在且型號開頭尚未包含該廠牌（如 ASUS / ROG / TUF），則自動補上廠牌前綴
-        $mbName = if ($mfg -and $prod -ne "未知型號" -and $prod -notmatch "^($mfg|ROG|TUF|MAG|MPG|MEG|PRO)\b") {
-            "$mfg $prod"
-        } else {
-            $prod
-        }
+        $mbName  = if ($mfg -and $prod -ne "未知型號" -and $prod -notmatch "^($mfg|ROG|TUF|MAG|MPG|MEG|PRO)\b") { "$mfg $prod" } else { $prod }
         if ($mbName.Length -gt 28) { $mbName = $mbName.Substring(0, 28).Trim() }
 
-        $ramBytes = (Get-CimInstance Win32_ComputerSystem -ErrorAction SilentlyContinue).TotalPhysicalMemory
-        $ramGB    = if ($ramBytes) { [Math]::Round($ramBytes / 1GB) } else { 0 }
+        # 3. 記憶體透過 CIM 讀取 (免現場編譯 C#)
+        $csInfo = Get-CimInstance -ClassName Win32_ComputerSystem -Property TotalPhysicalMemory -ErrorAction SilentlyContinue
+        $ramGB  = if ($csInfo -and $csInfo.TotalPhysicalMemory) { [Math]::Round($csInfo.TotalPhysicalMemory / 1GB) } else { 0 }
 
         $script:SysSummaryCache = @{
             Line1 = "CPU: $cpuName │ MB: $mbName │ RAM: ${ramGB}GB"
             Line2 = "OS: $edition $dispVer ($build)"
         }
     } catch {
-        $script:SysSummaryCache = @{
-            Line1 = "CPU: 未知 │ MB: 未知 │ RAM: 未知"
-            Line2 = "OS: Windows 11"
-        }
+        $script:SysSummaryCache = @{ Line1 = "CPU: 未知 │ MB: 未知 │ RAM: 未知"; Line2 = "OS: Windows 11" }
     }
     return $script:SysSummaryCache
-}
-
-function Resolve-MultiSelection {
-    param(
-        [string]$InputStr,
-        [int]$MaxCount
-    )
-    [System.Collections.Generic.List[int]]$selected = [System.Collections.Generic.List[int]]::new()
-    if ([string]::IsNullOrWhiteSpace($InputStr) -or $MaxCount -le 0) {
-        return [int[]]@()
-    }
-
-    $tokens = $InputStr -split '[,\s]+' | Where-Object { $_ -ne "" }
-
-    foreach ($t in $tokens) {
-        if ($t -match '^(\d+)-(\d+)$') {
-            $start = [int]$Matches[1]
-            $end   = [int]$Matches[2]
-            if ($start -le $end) {
-                for ($n = $start; $n -le $end; $n++) {
-                    if ($n -ge 1 -and $n -le $MaxCount -and -not $selected.Contains($n)) {
-                        [void]$selected.Add($n)
-                    }
-                }
-            }
-        } elseif ($t -match '^\d+$') {
-            $n = [int]$t
-            if ($n -ge 1 -and $n -le $MaxCount -and -not $selected.Contains($n)) {
-                [void]$selected.Add($n)
-            }
-        }
-    }
-    return [int[]]$selected.ToArray()
 }
 
 function Test-InternetConnection {
     param([switch]$Silent)
     if ($script:NetChecked) { return $true }
 
-    $endpoints = @(
-        @{ Host = "1.1.1.1"; Port = 443 },
-        @{ Host = "8.8.8.8"; Port = 53 },
-        @{ Host = "223.5.5.5"; Port = 53 }
-    )
-
-    foreach ($ep in $endpoints) {
-        $tcp = New-Object System.Net.Sockets.TcpClient
-        try {
-            $iar = $tcp.BeginConnect($ep.Host, $ep.Port, $null, $null)
-            if ($iar.AsyncWaitHandle.WaitOne(1200, $false) -and $tcp.Connected) {
-                $tcp.EndConnect($iar)
-                $script:NetChecked = $true
-                return $true
-            }
-        } catch {
-            # 嘗試下一個節點
-        } finally {
-            $tcp.Close()
+    $tcp = New-Object System.Net.Sockets.TcpClient
+    try {
+        $iar = $tcp.BeginConnect("8.8.8.8", 53, $null, $null)
+        if ($iar.AsyncWaitHandle.WaitOne(800, $false) -and $tcp.Connected) {
+            $tcp.EndConnect($iar)
+            $script:NetChecked = $true
+            return $true
         }
+    } catch {} finally {
+        $tcp.Close()
     }
 
     if (-not $Silent) {
-        Write-Host "`n[ERR] 無法連線至網際網路，請檢查網路設定。" -ForegroundColor Red
+        Write-Host "`n[ERR] 無法連線至網際網路 (8.8.8.8)，請檢查網路設定。" -ForegroundColor Red
         Wait-UserPause -Message "<< 按 Enter 繼續 >>"
     }
     return $false
@@ -214,7 +165,7 @@ function Get-InstalledWinGetIds {
         if (Test-Path $tmpJson) { Remove-Item $tmpJson -Force -ErrorAction SilentlyContinue }
     }
 
-    # 2. 內建 Store App 偵測
+    # 2. 內建 Store App 偵測（限定查詢 Microsoft.* 套件以加快掃描速度）
     $appxMap = @{
         "Microsoft.Paint"             = "9PCFS5B6T720"
         "Microsoft.WindowsCalculator" = "9WZDNCRFHVN5"
@@ -223,7 +174,7 @@ function Get-InstalledWinGetIds {
         "Microsoft.WindowsTerminal"   = "9NBLGGH4MS6B"
         "Microsoft.PowerToys"         = "Microsoft.PowerToys"
     }
-    $installedAppx = @(Get-AppxPackage -ErrorAction SilentlyContinue).Name
+    $installedAppx = @(Get-AppxPackage -Name "Microsoft.*" -ErrorAction SilentlyContinue).Name
     foreach ($key in $appxMap.Keys) {
         if ($installedAppx -contains $key) {
             [void]$set.Add($appxMap[$key])
@@ -255,4 +206,4 @@ function Set-RegistryValue {
     New-ItemProperty -Path $Path -Name $Name -Value $Value -PropertyType $Type -Force | Out-Null
 }
 
-Export-ModuleMember -Function Get-WinToolConfig, Get-AppVersion, Get-SystemSummary, Resolve-MultiSelection, Test-InternetConnection, Confirm-WinGetReady, Get-InstalledWinGetIds, Set-RegistryValue
+Export-ModuleMember -Function Get-WinToolConfig, Get-AppVersion, Get-SystemSummary, Test-InternetConnection, Confirm-WinGetReady, Get-InstalledWinGetIds, Set-RegistryValue

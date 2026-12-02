@@ -1,5 +1,31 @@
 # 更新日誌
 
+## [0.4.1] - 2026-12-02
+
+### 新增
+
+- 免安裝工具管理中心升級 (`_src/app_ptmc.ps1` / `_src/config.psd1`)：
+  - 原 `app_github.ps1` 正式升級為「免安裝工具管理中心」(`app_ptmc.ps1`)，設定檔項目由 `GitHubList` 擴充為 `PortableTools`，除支援 GitHub Releases API 追蹤外，新增支援 **官網直連網址 (`DirectUrl`)**、**Scoop Manifest (`.json`)** 解析與網頁轉跳連結自動探測。
+  - 支援 `.jar` Java 執行檔下載部署，並自動搜尋 `C:\Tools` 下的免安裝 JDK/JRE（優先匹配 `temurin21-binaries`）或系統 `javaw.exe`，自動產生無 BOM UTF-8 編碼的雙擊啟動腳本 (`啟動_<工具名稱>.bat`)。
+  - 新增 ZIP 檔頭驗證 (`Test-ValidZipHeader`)，若抓到網站轉跳 HTML 頁面而非有效壓縮檔會自動刪除並提示錯誤，避免解壓失敗。
+  - 新增 `Pandoc`、`ReNamer`、`JoyToKey`、`OpenJDK 21 (Temurin JRE)`、`JDownloader 2` 與 `MegaBasterd` 免安裝工具追蹤項目；同步於 `SoftwareList` 新增 `Sigil` 電子書編輯器。
+- 游標互動式確認對話框 (`_src/ui_core.psm1`)：新增 `Confirm-CursorYesNo` 元件，支援方向鍵 / `Tab` 切換 `[ 是 ]` / `[ 否 ]` 或 `Y` / `N` / `Esc` 快速選擇，套用至工具箱自我更新提示、免安裝工具覆蓋與批次移除確認流程。
+
+### 調整
+
+- TUI 引擎模組化拆解與輕量化 (`_src/ui_core.psm1` / `_src/ui_cursor_menu.psm1` / `_src/ui_multiselect_menu.psm1`)：
+  - 將原本單一肥大的 `ui_engine.psm1` 拆分為基礎排版 (`ui_core.psm1`)、單選游標選單 (`ui_cursor_menu.psm1`) 與雙區多選分頁引擎 (`ui_multiselect_menu.psm1`) 三個獨立模組，並在多選引擎加入 `$formatCache` 格式化結果快取以減少翻頁重繪開銷。
+  - 移除 Win32 `imm32.dll` 內嵌 C# 編譯 (`WinToolImeHelper`) 與 `H` 鍵列表展開模式，降低啟動時的 C# 編譯延遲與程式碼複雜度；「常用工具安裝」每頁顯示數由 `24` 提升至 `30` 項，「免安裝工具管理中心」調整為單頁顯示 `12` 項。
+  - 免安裝工具管理中心的移除熱鍵由 `D` 調整為 `Delete` 鍵，支援在已勾選多筆項目時直接按 `Delete` 觸發批次移除確認。
+- 主選單與系統狀態檢測加速 (`_src/core_menu.ps1` / `_src/core_utils.psm1` / `_src/app_tweaks.ps1` / `_src/core_updater.ps1`)：
+  - 將「Windows 安全性即時保護」改為獨立主選單項目（快捷鍵 `R`），右側即時顯示 `[ 啟動 ]` 或 `[ 關閉 ]` 狀態標籤；並改為直接讀取登錄檔 `DisableRealtimeMonitoring` 判斷狀態，免除呼叫 `Get-MpComputerStatus` 造成的啟動延遲。
+  - `Get-SystemSummary` 的 CPU 與主機板型號改為直接讀取 `HKLM:\HARDWARE\DESCRIPTION\System` 登錄檔，免除 WMI 查詢開銷；網路連線檢測簡化為單一快速探測 (`8.8.8.8:53`，逾時 `800ms`)。
+  - 自動更新檢查 (`Invoke-SelfUpdateCheck`) 新增 24 小時冷卻快取 (`%TEMP%\W11Tool_UpdateCheck.txt`)，避免每次啟動工具箱都重複請求 GitHub API。
+- NVCleanstall 對照表改採輕量 HTML 視窗 (`_src/ug_nvc.ps1`)：由原 `ui_guides.ps1` 的 WPF XAML 改為產生本機深色主題 HTML 頁面並以預設瀏覽器開啟，免除載入 `PresentationFramework` 龐大組件的記憶體與啟動負擔。
+- 重構組裝打包與錯誤紀錄機制 (`_src/dev_build.ps1` / `_src/core_menu.ps1` / `start.bat`)：
+  - `dev_build.ps1` 改採純文字區塊合併組裝 `.psm1` 模組（不再將模組轉為 Base64 字串執行），並將設定檔統一更名為 `_src/config.psd1`。
+  - `core_menu.ps1` 新增頂層全域錯誤攔截，發生嚴重例外時自動將錯誤訊息、行號與堆疊追蹤寫入根目錄的 `error_debug.log`。
+
 ## [0.4.0] - 2026-12-01
 
 ### 新增

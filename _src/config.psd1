@@ -1,7 +1,7 @@
 ﻿@{
     # 專案標題與預設版本
     AppName    = "Windows 11 裝機工具箱"
-    DefaultVer = "0.4.0"
+    DefaultVer = "0.4.1"
 
     # 線上工具庫 (Type 支援: irm_iex / web)
     OnlineTools = @(
@@ -42,6 +42,7 @@
         @{ Cat = "編輯"; Name = "Notepad++";                    Id = "Notepad++.Notepad++";                     Src = "winget";  Desc = "輕量級多語言程式碼與純文字編輯器" }
         @{ Cat = "編輯"; Name = "Obsidian";                     Id = "Obsidian.Obsidian";                       Src = "winget";  Desc = "本地端 Markdown 雙向連結個人知識庫筆記" }
         @{ Cat = "編輯"; Name = "Stirling PDF";                 Id = "StirlingTools.StirlingPDF";               Src = "winget";  Desc = "本地端多功能 PDF 合併、分割、轉檔與編輯工具" }
+        @{ Cat = "編輯"; Name = "Sigil";                        Id = "Sigil-Ebook.Sigil";                       Src = "winget";  Desc = "開源跨平台 EPUB 電子書製作與原始碼編輯器" }
         @{ Cat = "媒體"; Name = "VLC";                          Id = "VideoLAN.VLC";                            Src = "winget";  Desc = "開源跨平台全格式影音播放器" }
         @{ Cat = "媒體"; Name = "PotPlayer";                    Id = "Daum.PotPlayer";                          Src = "winget";  Desc = "支援硬體解碼與豐富字幕功能的高效能播放器" }
         @{ Cat = "媒體"; Name = "K-Lite Codec Pack Standard";   Id = "CodecGuide.K-LiteCodecPack.Standard";     Src = "winget";  Desc = "常用影音編解碼器套件（內含 MPC-HC 播放器）" }
@@ -87,8 +88,8 @@
         "kms.litbear.cn", "kms.ddddg.cn"
     )
 
-    # GitHub Releases 工具下載清單
-    GitHubList = @(
+    # 免安裝工具下載清單 (支援 GitHub Releases [Repo/Pattern] 與 官網直連 [DirectUrl/Folder])
+    PortableTools = @(
         @{
             Name    = "PortableDEV"
             Repo    = "p43200s/PortableDEV"
@@ -179,6 +180,45 @@
             Tag     = ""
             Pattern = "draw.io-*-windows-no-installer.exe"
             Desc    = "Draw.io 離線桌面版流程圖與架構圖繪製工具 (免安裝單一執行檔)"
+        }
+        @{
+            Name    = "Pandoc"
+            Repo    = "jgm/pandoc"
+            Tag     = ""
+            Pattern = "pandoc-*-windows-x86_64.zip"
+            Desc    = "萬用文件格式轉換工具，支援 Markdown、Word、EPUB、LaTeX 互轉 (免安裝版)"
+        }
+        @{
+            Name      = "ReNamer"
+            DirectUrl = "https://raw.githubusercontent.com/ScoopInstaller/Extras/master/bucket/renamer.json"
+            Folder    = "ReNamer"
+            Desc      = "功能強大的批次檔案重新命名工具，支援規則組合與正規表示式 (免安裝版)"
+        }
+        @{
+            Name      = "JoyToKey"
+            DirectUrl = "https://joytokey.net/download/JoyToKey_en.zip"
+            Folder    = "JoyToKey"
+            Desc      = "遊戲手把按鍵與搖桿模擬鍵盤滑鼠輸入工具 (免安裝版)"
+        }
+        @{
+            Name    = "OpenJDK 21 (Temurin JRE)"
+            Repo    = "adoptium/temurin21-binaries"
+            Tag     = ""
+            Pattern = "OpenJDK21U-jre_x64_windows_hotspot_*.zip"
+            Desc    = "Eclipse Temurin 21 LTS 開源 Java 執行環境 (免安裝版，用於執行 JAR 程式)"
+        }
+        @{
+            Name      = "JDownloader 2"
+            DirectUrl = "http://installer.jdownloader.org/JDownloader.jar"
+            Folder    = "JDownloader"
+            Desc      = "支援數百種免空與網頁批次抓取的萬用下載器 (官方免安裝 JAR 版，需先裝 JRE)"
+        }
+        @{
+            Name    = "MegaBasterd"
+            Repo    = "tonikelope/megabasterd"
+            Tag     = ""
+            Pattern = "MegaBasterd_*.jar"
+            Desc    = "開源 MEGA 空間專用高速下載與上傳器，支援免限流與續傳 (免安裝版，需先裝 JRE)"
         }
     )
 }

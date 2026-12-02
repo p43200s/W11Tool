@@ -4,6 +4,8 @@ configuration*.xml
 
 # 開發輔助匯出檔
 W11Tool_*.txt
+W11Tool_*.bat
+W11Tool.ps1
 
 # Windows 與編輯器系統暫存檔
 Thumbs.db

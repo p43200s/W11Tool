@@ -88,13 +88,8 @@ function Get-DefenderRealtimeState {
         return $script:DefenderStateCache
     }
 
-    try {
-        $mpStatus = Get-MpComputerStatus -ErrorAction Stop
-        $script:DefenderStateCache = [bool]$mpStatus.RealTimeProtectionEnabled
-    } catch {
-        $regVal = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection" -Name "DisableRealtimeMonitoring" -ErrorAction SilentlyContinue).DisableRealtimeMonitoring
-        $script:DefenderStateCache = ($regVal -ne 1)
-    }
+    $regVal = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows Defender\Real-Time Protection" -Name "DisableRealtimeMonitoring" -ErrorAction SilentlyContinue).DisableRealtimeMonitoring
+    $script:DefenderStateCache = ($regVal -ne 1)
     return $script:DefenderStateCache
 }
 

@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# app_software.ps1 - WinGet 常用與內建軟體批次安裝與全機更新模組 (v0.4.0)
+# app_software.ps1 - WinGet 常用與內建軟體批次安裝與全機更新模組 (v0.4.2)
 # ==============================================================================
 
 function Show-SoftwareInstallMenu {
@@ -11,7 +11,7 @@ function Show-SoftwareInstallMenu {
     $list = @($cfg.SoftwareList)
 
     if ($list.Count -eq 0) {
-        Write-Status -Level "WARN" -Message "core_config.psd1 中尚未設定任何 SoftwareList 項目。"
+        Write-Status -Level "WARN" -Message "config.psd1 中尚未設定任何 SoftwareList 項目。"
         Wait-UserPause -Message "<< 按 Enter 繼續 >>"
         return
     }
@@ -104,7 +104,7 @@ function Show-SoftwareInstallMenu {
         -Subtitle "常用與內建軟體安裝" `
         -Items $list `
         -LayoutMode "DoubleColumn" `
-        -PageSize 24 `
+        -PageSize 30 `
         -RootDir $RootDir `
         -FormatItem {
             param($item, $globalIdx)

@@ -1,5 +1,5 @@
 ﻿# ==============================================================================
-# app_online.ps1 - 線上 PowerShell 工具即時載入執行模組 (v0.4.0)
+# app_online.ps1 - 線上 PowerShell 工具即時載入執行模組 (v0.4.2)
 # ==============================================================================
 
 function Invoke-OnlineToolItem {
@@ -32,7 +32,7 @@ function Show-OnlineToolsMenu {
     $list = @($cfg.OnlineTools)
 
     if ($list.Count -eq 0) {
-        Write-Status -Level "WARN" -Message "core_config.psd1 中尚未設定任何 OnlineTools 項目。"
+        Write-Status -Level "WARN" -Message "config.psd1 中尚未設定任何 OnlineTools 項目。"
         Wait-UserPause -Message "<< 按 Enter 繼續 >>"
         return
     }
